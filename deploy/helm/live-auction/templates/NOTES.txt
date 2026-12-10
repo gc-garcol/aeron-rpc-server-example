@@ -1,0 +1,17 @@
+Live auction is deployed in namespace {{ .Release.Namespace }}.
+
+  Aeron server : {{ include "live-auction.server.name" . }} (UDP {{ .Values.server.port }})
+  Gateway      : {{ include "live-auction.gateway.name" . }} (HTTP {{ .Values.gateway.service.port }})
+  MQTT broker  : {{ include "live-auction.mqttUrl" . }}
+
+Open the UI from your machine (the FE talks to EMQX over WebSocket on port 8083):
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "live-auction.gateway.name" . }} 8080:{{ .Values.gateway.service.port }} &
+{{- if .Values.emqx.enabled }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "live-auction.emqx.host" . }} 8083:8083 18083:18083 &
+{{- end }}
+  open http://localhost:8080
+
+or simply run scripts/k8s/forward.sh. Check the whole path with:
+
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

@@ -1,0 +1,66 @@
+# Image tag for both services; empty means .Chart.AppVersion. scripts/k8s/up.sh sets it per build.
+imageTag: ""
+
+# Aeron settings shared by server and gateway.
+aeron:
+  streamId: 1001
+  # Appended to every Aeron channel the gateway creates (both directions).
+  # 1 MiB terms keep each log buffer at ~3 MiB, well inside the pod's 64 MiB /dev/shm.
+  channelParams: "term-length=1m"
+
+server:
+  image:
+    repository: auction-server
+    pullPolicy: IfNotPresent
+  # UDP port the server subscribes on (gateway -> server requests).
+  port: 2000
+  # Bids in the last N ms extend the lot to now + N.
+  antiSnipingMs: 10000
+  # Empty = the built-in sample lots. Format: id|name|startingPrice|minIncrement|durationSeconds;...
+  lots: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+gateway:
+  image:
+    repository: auction-gateway
+    pullPolicy: IfNotPresent
+  # UDP port of the return channel (server -> gateway), advertised as <pod IP>:port.
+  aeronPort: 2001
+  httpPort: 8080
+  requestTimeoutMs: 2000
+  mqtt:
+    # Empty = the EMQX installed by this chart.
+    url: ""
+    clientId: auction-gateway
+  service:
+    type: ClusterIP
+    port: 8080
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# Image used by `helm test` to send a GET_SNAPSHOT over MQTT and wait for the reply.
+tests:
+  image: eclipse-mosquitto:2.0.20
+
+# Official EMQX chart (https://repos.emqx.io/charts). Values below override its defaults for a local cluster.
+emqx:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: emqx/emqx
+    tag: "5.10.6"
+  service:
+    type: ClusterIP
+  emqxConfig:
+    EMQX_CLUSTER__DISCOVERY_STRATEGY: "singleton"
+    EMQX_DASHBOARD__DEFAULT_USERNAME: "admin"
+    EMQX_DASHBOARD__DEFAULT_PASSWORD: "public"

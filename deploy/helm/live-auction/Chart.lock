@@ -1,0 +1,6 @@
+dependencies:
+- name: emqx
+  repository: https://repos.emqx.io/charts
+  version: 5.8.9
+digest: sha256:b1f811025a459bd799e6d70c731fd800a0650602ecd9edbb6bcb87b0f0c097a3
+generated: "2026-12-10T20:30:47.424039+07:00"

@@ -1,0 +1,31 @@
+# `helm test <release>`: proves MQTT -> gateway -> Aeron -> server -> gateway -> MQTT end to end.
+# A GET_SNAPSHOT only gets a SNAPSHOT reply when the Aeron link is up (otherwise ERROR SERVER_UNAVAILABLE).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "live-auction.fullname" . }}-test-roundtrip
+  labels:
+    {{- include "live-auction.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  restartPolicy: Never
+  containers:
+    - name: mqtt
+      image: {{ .Values.tests.image }}
+      env:
+        - name: MQTT_HOST
+          value: {{ include "live-auction.mqttUrl" . | trimPrefix "tcp://" | splitList ":" | first | quote }}
+      command: ["sh", "-c"]
+      args:
+        - |
+          set -eu
+          id="helm-test-$(date +%s)"
+          mosquitto_sub -h "$MQTT_HOST" -q 1 -t "auction/reply/$id" -C 1 -W 30 > /tmp/reply &
+          sub=$!
+          sleep 2
+          mosquitto_pub -h "$MQTT_HOST" -q 1 -t "auction/cmd/$id" -m '{"type":"GET_SNAPSHOT","requestId":"helm-test"}'
+          wait "$sub" || { echo "no reply within 30s"; exit 1; }
+          cat /tmp/reply; echo
+          grep -q '"type":"SNAPSHOT"' /tmp/reply

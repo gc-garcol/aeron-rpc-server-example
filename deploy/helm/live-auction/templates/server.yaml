@@ -1,0 +1,82 @@
+{{- $name := include "live-auction.server.name" . -}}
+{{- $sel := dict "root" . "component" "auction-server" -}}
+# One replica only: a single agent thread owns all auction state, kept in memory.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "live-auction.labels" . | nindent 4 }}
+    {{- include "live-auction.selector" $sel | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "live-auction.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "live-auction.labels" . | nindent 8 }}
+        {{- include "live-auction.selector" $sel | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: server
+          image: "{{ .Values.server.image.repository }}:{{ include "live-auction.imageTag" . }}"
+          imagePullPolicy: {{ .Values.server.image.pullPolicy }}
+          ports:
+            - name: aeron
+              containerPort: {{ .Values.server.port }}
+              protocol: UDP
+          env:
+            - name: AUCTION_SERVER_URI
+              value: {{ include "live-auction.aeronChannel" (dict "root" . "endpoint" (printf "0.0.0.0:%v" .Values.server.port)) | quote }}
+            - name: AUCTION_STREAM_ID
+              value: {{ .Values.aeron.streamId | quote }}
+            - name: AUCTION_ANTI_SNIPING_MS
+              value: {{ .Values.server.antiSnipingMs | quote }}
+            {{- with .Values.server.lots }}
+            - name: AUCTION_LOTS
+              value: {{ . | quote }}
+            {{- end }}
+          securityContext:
+            {{- include "live-auction.securityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.server.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.server.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.server.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+# Stable address for the gateway's publication; survives server pod restarts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "live-auction.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "live-auction.selector" $sel | nindent 4 }}
+  ports:
+    - name: aeron
+      port: {{ .Values.server.port }}
+      targetPort: aeron
+      protocol: UDP

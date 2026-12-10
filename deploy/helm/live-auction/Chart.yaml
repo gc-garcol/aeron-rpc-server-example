@@ -1,0 +1,11 @@
+apiVersion: v2
+name: live-auction
+description: Live auction over Aeron + SBE, with an MQTT gateway and the EMQX broker.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+dependencies:
+  - name: emqx
+    version: 5.8.9
+    repository: https://repos.emqx.io/charts
+    condition: emqx.enabled

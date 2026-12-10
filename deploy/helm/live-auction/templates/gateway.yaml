@@ -1,0 +1,104 @@
+{{- $name := include "live-auction.gateway.name" . -}}
+{{- $sel := dict "root" . "component" "auction-gateway" -}}
+# One replica only: every gateway subscribes to auction/cmd/+, so two would handle each command twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "live-auction.labels" . | nindent 4 }}
+    {{- include "live-auction.selector" $sel | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "live-auction.selector" $sel | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "live-auction.labels" . | nindent 8 }}
+        {{- include "live-auction.selector" $sel | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 15
+      containers:
+        - name: gateway
+          image: "{{ .Values.gateway.image.repository }}:{{ include "live-auction.imageTag" . }}"
+          imagePullPolicy: {{ .Values.gateway.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.gateway.httpPort }}
+              protocol: TCP
+            - name: aeron
+              containerPort: {{ .Values.gateway.aeronPort }}
+              protocol: UDP
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: AUCTION_SERVER_URI
+              value: {{ include "live-auction.aeronChannel" (dict "root" . "endpoint" (printf "%s:%v" (include "live-auction.server.name" .) .Values.server.port)) | quote }}
+            # The server publishes replies straight to this pod, so advertise the pod IP.
+            - name: AUCTION_GATEWAY_URI
+              value: {{ include "live-auction.aeronChannel" (dict "root" . "endpoint" (printf "$(POD_IP):%v" .Values.gateway.aeronPort)) | quote }}
+            - name: AUCTION_STREAM_ID
+              value: {{ .Values.aeron.streamId | quote }}
+            - name: AUCTION_MQTT_URL
+              value: {{ include "live-auction.mqttUrl" . | quote }}
+            - name: AUCTION_MQTT_CLIENT_ID
+              value: {{ .Values.gateway.mqtt.clientId | quote }}
+            - name: AUCTION_REQUEST_TIMEOUT_MS
+              value: {{ .Values.gateway.requestTimeoutMs | quote }}
+            - name: AUCTION_HTTP_PORT
+              value: {{ .Values.gateway.httpPort | quote }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          securityContext:
+            {{- include "live-auction.securityContext" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.gateway.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.gateway.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "live-auction.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.gateway.service.type }}
+  selector:
+    {{- include "live-auction.selector" $sel | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.gateway.service.port }}
+      targetPort: http
+      protocol: TCP
