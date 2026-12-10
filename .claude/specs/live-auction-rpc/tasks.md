@@ -41,19 +41,20 @@ Definition of done for every task:
   - _Requirements: 3.5_
   - Done: TC-3.6, 3.7, 3.8 failed (skeleton returned false / 0 offer calls) → pass; full suite BUILD SUCCESS (59 tests)
 
-- [ ] 3. Lot configuration and core bid rules
-- [ ] 3.1 Parse lots from configuration
+- [x] 3. Lot configuration and core bid rules
+- [x] 3.1 Parse lots from configuration
   - Tests: TC-1.10, TC-1.11, TC-1.12
   - RED: `auction-server/src/test/java/com/example/auction/server/domain/LotSpecParserTest.java`. Expected failure: `parse` returns an empty list or throws `UnsupportedOperationException`.
   - GREEN: `LotSpec`, `LotSpecParser`.
   - _Requirements: 1.5, 4.1_
-- [ ] 3.2 Accept and reject bids
+- [x] 3.2 Accept and reject bids
   - Tests: TC-4.1, TC-4.2, TC-4.3, TC-4.4, TC-4.5, TC-4.6, TC-4.7, TC-4.8, TC-4.9, TC-4.10, TC-4.11, TC-4.12, TC-4.21
   - RED: `auction-server/src/test/java/.../domain/AuctionBookTest.java`. Expected failure: `placeBid` skeleton returns `Rejected(UNKNOWN_LOT)` for every bid, and `snapshot()` returns an empty list.
     - TC-4.7 needs `closeExpired`: in this task, write the minimal version (close when `now ≥ endsAt`, no winner yet).
   - GREEN: `AuctionBook`, `Lot`, `LotView`, `LotStatus`, `BidOutcome`, `RejectReason` in `auction-server/.../domain/`, checking in the order described in the design.
   - REFACTOR: move rule checks into small private methods; keep `Lot` mutable but `LotView` immutable.
   - _Requirements: 4.1–4.8, 4.11_
+  - Done: TC-1.10–1.12 failed (parse returned empty) → pass; TC-4.1–4.12, 4.21: 14/15 failed (skeleton); TC-4.6 passed against the skeleton because it returned UNKNOWN_LOT for everything, still valid → all pass; full suite 77 tests green
 
 - [ ] 4. Anti-sniping, lot closing and auction-rule properties
   - Tests: TC-4.13, TC-4.14, TC-4.15, TC-4.16, TC-4.17, TC-4.18, TC-4.19, TC-4.20, TC-P1, TC-P2, TC-P3, TC-P6
