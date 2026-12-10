@@ -88,12 +88,13 @@ Definition of done for every task:
   - _Requirements: 1.4, 1.5, 3.2, 3.3, 3.6, 4.12_
   - Done: TC-1.5–1.7 failed (skeleton returned nulls) → pass; ServerAgent/ServerRuntime/ServerMain + shaded auction-server.jar; smoke: jar starts and stops cleanly on SIGTERM; full suite 298 tests green
 
-- [ ] 7. Parse and validate FE commands (JSON)
+- [x] 7. Parse and validate FE commands (JSON)
   - Tests: TC-5.3, TC-5.4, TC-5.12, TC-5.13, TC-5.14, TC-5.15, TC-5.16, TC-5.17, TC-5.18
   - RED: `auction-gateway/src/test/java/com/example/auction/gateway/command/FeCommandParserTest.java`. Expected failure: the `parse` skeleton returns null, so valid cases fail on their assertions, and invalid cases fail because no `ValidationException` is thrown.
   - GREEN: `FeCommand` (sealed), `FeCommandParser` (Jackson tree, `isIntegralNumber` + `canConvertToLong`), `ValidationException` (carries `requestId` when available).
   - REFACTOR: gather the field-reading helpers in one place.
   - _Requirements: 5.2, 5.5, 5.6_
+  - Done: TC-5.3, 5.4, 5.12–5.18: 20/20 failed (parse returned null) → pass. One test bug fixed (removing the last JSON field left a trailing comma, so the failure was 'invalid JSON' instead of 'missing field'); production code unchanged. Added a check that requestId is kept on error. Full suite 318 tests green
 
 - [ ] 8. Pending request table and timeout
   - Tests: TC-5.20, TC-5.21
