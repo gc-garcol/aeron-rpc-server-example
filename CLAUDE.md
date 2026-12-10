@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Implemented from the specs in `.claude/specs/` (`requirements.md`, `design.md`, `test-plan.md`, `tasks.md`, in Vietnamese): `live-auction-rpc` (the base system) and `create-lot` (users list lots from the FE with `CREATE_LOT`). New features follow the same `spec` skill flow (test first). Each task gets its own short commit with no co-author line, prefixed with the spec name and task id (`create-lot/6: ...`). README.md has the run instructions.
 
-`.gitignore` ignores `.claude/`, so spec files have to be committed with `git add -f .claude/specs/...`.
+`.gitignore` ignores everything in `.claude/` except `.claude/specs/`, so spec files are committed like any other file.
 
 ## What this is
 

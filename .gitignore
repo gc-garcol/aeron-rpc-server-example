@@ -1,4 +1,5 @@
-.claude
+.claude/*
+!.claude/specs/
 .vscode/
 target/
 .idea/
