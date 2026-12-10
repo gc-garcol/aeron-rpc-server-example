@@ -179,6 +179,59 @@ class AuctionBookPropertyTest
         assertThat(createdIds).isSortedAccordingTo(Integer::compare).doesNotHaveDuplicates();
     }
 
+    @ParameterizedTest
+    @MethodSource("createSeeds")
+    void rejectedCreatesNeverChangeState(final long seed)
+    {
+        final Random random = new Random(seed);
+        final AuctionBook book = new AuctionBook(SPECS, 0L, WINDOW, 1 + random.nextInt(6));
+        int rejected = 0;
+        long now = 0;
+
+        for (int i = 0; i < 300; i++)
+        {
+            now += random.nextInt(2_000);
+            final List<LotView> before = book.snapshot();
+            if (randomCreate(random, book, now) instanceof CreateOutcome.Rejected)
+            {
+                rejected++;
+                assertThat(book.snapshot()).isEqualTo(before);
+            }
+            randomBid(random, book, now);
+            book.closeExpired(now);
+        }
+
+        assertThat(rejected).isPositive();
+    }
+
+    @ParameterizedTest
+    @MethodSource("createSeeds")
+    void openLotsNeverExceedLimitAfterCreate(final long seed)
+    {
+        final Random random = new Random(seed);
+        final int maxOpenLots = 1 + random.nextInt(6);
+        final AuctionBook book = new AuctionBook(SPECS, 0L, WINDOW, maxOpenLots);
+        long now = 0;
+
+        for (int i = 0; i < 300; i++)
+        {
+            now += random.nextInt(3_000);
+            if (randomCreate(random, book, now) instanceof CreateOutcome.Created)
+            {
+                final long nowMs = now;
+                final long open = book.snapshot().stream()
+                    .filter(lot -> lot.status() == LotStatus.OPEN && nowMs < lot.endsAtMs())
+                    .count();
+                assertThat(open).isLessThanOrEqualTo(maxOpenLots);
+            }
+            randomBid(random, book, now);
+            if (random.nextBoolean())
+            {
+                book.closeExpired(now);
+            }
+        }
+    }
+
     static LongStream createSeeds()
     {
         return LongStream.range(0, 20);

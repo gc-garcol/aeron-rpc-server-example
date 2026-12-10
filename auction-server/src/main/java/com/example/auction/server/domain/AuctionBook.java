@@ -1,5 +1,7 @@
 package com.example.auction.server.domain;
 
+import com.example.auction.protocol.LotLimits;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,15 +16,23 @@ public final class AuctionBook
 {
     private final Map<Integer, Lot> lots = new LinkedHashMap<>();
     private final long antiSnipingMs;
-    private int nextLotId = 1;
+    private final int maxOpenLots;
+    private long nextLotId = 1;
 
     public AuctionBook(final List<LotSpec> specs, final long startEpochMs, final long antiSnipingMs)
     {
+        this(specs, startEpochMs, antiSnipingMs, Integer.MAX_VALUE);
+    }
+
+    public AuctionBook(
+        final List<LotSpec> specs, final long startEpochMs, final long antiSnipingMs, final int maxOpenLots)
+    {
         this.antiSnipingMs = antiSnipingMs;
+        this.maxOpenLots = maxOpenLots;
         for (final LotSpec spec : specs)
         {
             lots.put(spec.lotId(), new Lot(spec, startEpochMs));
-            nextLotId = Math.max(nextLotId, spec.lotId() + 1);
+            nextLotId = Math.max(nextLotId, spec.lotId() + 1L);
         }
     }
 
@@ -67,6 +77,8 @@ public final class AuctionBook
 
     /**
      * Opens a new lot at {@code nowMs}. Its id is above every id this book has ever held.
+     * Checks, in order: INVALID_LOT (see {@link LotLimits}; whole seconds only), TOO_MANY_LOTS (open lots at
+     * {@code nowMs} already at the limit, or no lot id left). A rejected request changes nothing.
      */
     public CreateOutcome createLot(
         final String name,
@@ -77,12 +89,36 @@ public final class AuctionBook
         final String sellerName,
         final long nowMs)
     {
+        if (!LotLimits.isValidName(name) || !LotLimits.isValidPrice(startingPrice) ||
+            !LotLimits.isValidPrice(minIncrement) || durationMs % 1000 != 0 ||
+            !LotLimits.isValidDurationSeconds(durationMs / 1000))
+        {
+            return new CreateOutcome.Rejected(LotRejectReason.INVALID_LOT);
+        }
+        if (nextLotId > Integer.MAX_VALUE || openLotCount(nowMs) >= maxOpenLots)
+        {
+            return new CreateOutcome.Rejected(LotRejectReason.TOO_MANY_LOTS);
+        }
+
         final LotSpec spec = new LotSpec(
-            nextLotId, name, startingPrice, minIncrement, durationMs, sellerId, sellerName);
+            (int)nextLotId, name, startingPrice, minIncrement, durationMs, sellerId, sellerName);
         final Lot lot = new Lot(spec, nowMs);
         lots.put(spec.lotId(), lot);
         nextLotId++;
         return new CreateOutcome.Created(lot.view());
+    }
+
+    private int openLotCount(final long nowMs)
+    {
+        int open = 0;
+        for (final Lot lot : lots.values())
+        {
+            if (lot.isOpenAt(nowMs))
+            {
+                open++;
+            }
+        }
+        return open;
     }
 
     public List<LotView> snapshot()

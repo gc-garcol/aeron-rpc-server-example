@@ -2,9 +2,12 @@ package com.example.auction.server.domain;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -307,5 +310,94 @@ class AuctionBookTest
             new LotView(2, "Hai", START, START, INCREMENT, DURATION, LotStatus.OPEN, 0, "", "", "", ""),
             new LotView(3, "Ba", START, START, INCREMENT, DURATION, LotStatus.OPEN, 0, "", "", "", ""),
             new LotView(4, "Bốn", 2_000L, 2_000L, 100L, 65_000L, LotStatus.OPEN, 0, "", "", "s1", "An"));
+    }
+
+    @Test
+    void rejectsCreateWhenNoLotIdIsLeft()
+    {
+        final AuctionBook full = new AuctionBook(
+            List.of(new LotSpec(Integer.MAX_VALUE, "Cuối", START, INCREMENT, DURATION)), 0L, WINDOW);
+        final List<LotView> before = full.snapshot();
+
+        final CreateOutcome outcome = full.createLot("Mới", START, INCREMENT, DURATION, "s1", "An", 1_000L);
+
+        assertThat(outcome).isEqualTo(new CreateOutcome.Rejected(LotRejectReason.TOO_MANY_LOTS));
+        assertThat(full.snapshot()).isEqualTo(before);
+    }
+
+    static Stream<Arguments> invalidLots()
+    {
+        return Stream.of(
+            Arguments.of("", START, INCREMENT, DURATION),
+            Arguments.of("   ", START, INCREMENT, DURATION),
+            Arguments.of("Ấ".repeat(65), START, INCREMENT, DURATION),
+            Arguments.of("Lô", 0L, INCREMENT, DURATION),
+            Arguments.of("Lô", START, 0L, DURATION),
+            Arguments.of("Lô", 1_000_000_000_000_001L, INCREMENT, DURATION),
+            Arguments.of("Lô", START, 1_000_000_000_000_001L, DURATION),
+            Arguments.of("Lô", START, INCREMENT, 9_999L),
+            Arguments.of("Lô", START, INCREMENT, 86_400_001L),
+            Arguments.of("Lô", START, INCREMENT, 10_500L));
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidLots")
+    void rejectsInvalidLotWithoutCreatingIt(
+        final String name, final long startingPrice, final long minIncrement, final long durationMs)
+    {
+        final List<LotView> before = book.snapshot();
+
+        final CreateOutcome outcome = book.createLot(name, startingPrice, minIncrement, durationMs, "s1", "An", 1_000L);
+
+        assertThat(outcome).isEqualTo(new CreateOutcome.Rejected(LotRejectReason.INVALID_LOT));
+        assertThat(book.snapshot()).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {10_000L, 86_400_000L})
+    void acceptsDurationBoundaries(final long durationMs)
+    {
+        final CreateOutcome outcome = book.createLot("Lô", START, INCREMENT, durationMs, "s1", "An", 1_000L);
+
+        assertThat(outcome).isInstanceOf(CreateOutcome.Created.class);
+        assertThat(((CreateOutcome.Created)outcome).lot().endsAtMs()).isEqualTo(1_000L + durationMs);
+    }
+
+    @Test
+    void rejectsCreateWhenOpenLotLimitReached()
+    {
+        final AuctionBook limited = new AuctionBook(
+            List.of(new LotSpec(1, "Một", START, INCREMENT, DURATION),
+                new LotSpec(2, "Hai", START, INCREMENT, DURATION),
+                new LotSpec(3, "Ba", START, INCREMENT, DURATION)),
+            0L, WINDOW, 4);
+
+        final CreateOutcome first = limited.createLot("Bốn", START, INCREMENT, DURATION, "s1", "An", 1_000L);
+        final List<LotView> before = limited.snapshot();
+        final CreateOutcome second = limited.createLot("Năm", START, INCREMENT, DURATION, "s1", "An", 2_000L);
+
+        assertThat(first).isInstanceOf(CreateOutcome.Created.class);
+        assertThat(second).isEqualTo(new CreateOutcome.Rejected(LotRejectReason.TOO_MANY_LOTS));
+        assertThat(limited.snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void expiredAndClosedLotsDoNotCountTowardsLimit()
+    {
+        final AuctionBook limited = new AuctionBook(
+            List.of(new LotSpec(1, "Một", START, INCREMENT, 100_000L),
+                new LotSpec(2, "Hai", START, INCREMENT, 200_000L)),
+            0L, WINDOW, 2);
+        assertThat(limited.createLot("Ba", START, INCREMENT, DURATION, "s1", "An", 1_000L))
+            .isEqualTo(new CreateOutcome.Rejected(LotRejectReason.TOO_MANY_LOTS));
+
+        final CreateOutcome afterExpiry =
+            limited.createLot("Ba", START, INCREMENT, DURATION, "s1", "An", 100_000L);
+        assertThat(afterExpiry).isInstanceOf(CreateOutcome.Created.class);
+
+        limited.closeExpired(200_000L);
+        final CreateOutcome afterClose =
+            limited.createLot("Bốn", START, INCREMENT, DURATION, "s1", "An", 200_000L);
+        assertThat(afterClose).isInstanceOf(CreateOutcome.Created.class);
     }
 }
