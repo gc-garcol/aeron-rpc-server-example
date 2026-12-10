@@ -56,7 +56,7 @@ Definition of done for every task:
   - _Requirements: 4.1–4.8, 4.11_
   - Done: TC-1.10–1.12 failed (parse returned empty) → pass; TC-4.1–4.12, 4.21: 14/15 failed (skeleton); TC-4.6 passed against the skeleton because it returned UNKNOWN_LOT for everything, still valid → all pass; full suite 77 tests green
 
-- [ ] 4. Anti-sniping, lot closing and auction-rule properties
+- [x] 4. Anti-sniping, lot closing and auction-rule properties
   - Tests: TC-4.13, TC-4.14, TC-4.15, TC-4.16, TC-4.17, TC-4.18, TC-4.19, TC-4.20, TC-P1, TC-P2, TC-P3, TC-P6
   - RED: add tests to `AuctionBookTest` and create `AuctionBookPropertyTest`. Expected failure:
     - `endsAtMs` is never extended (TC-4.13/14 fail).
@@ -65,6 +65,7 @@ Definition of done for every task:
   - GREEN: anti-sniping logic in `placeBid`; `closeExpired` returns each lot only once, with the winner.
   - REFACTOR: none expected.
   - _Requirements: 4.2, 4.3, 4.5, 4.8, 4.9, 4.10_
+  - Done: TC-4.13, 4.14 failed (endsAt not extended) → pass. TC-4.15–4.20, TC-P1–P3 passed immediately (closeExpired was already complete in task 3: behavior already exists); mutants killed: low-bid → P1, repeated close → P3, leader bid mutating state → P2, extension shortening end → P6. Full suite 285 tests green
 
 - [ ] 5. Server handler: SBE ↔ `AuctionBook`
   - Tests: TC-2.7, TC-2.8, TC-3.2, TC-3.4, TC-4.22, TC-4.23, TC-4.24, TC-4.25, TC-4.26, TC-4.27

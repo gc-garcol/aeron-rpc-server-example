@@ -157,4 +157,85 @@ class AuctionBookTest
             new LotView(1, "Đồng hồ cổ", START, START, INCREMENT, DURATION, LotStatus.CLOSED, 0, "", ""),
             new LotView(2, "Tranh sơn dầu", 500_000L, 500_000L, 10_000L, 600_000L, LotStatus.OPEN, 1, "bid-A", "An"));
     }
+
+    @Test
+    void extendsEndWhenBidLandsInsideAntiSnipingWindow()
+    {
+        final BidOutcome outcome = book.placeBid(1, "bid-A", "An", START, 295_000L);
+
+        final BidOutcome.Accepted accepted = (BidOutcome.Accepted)outcome;
+        assertThat(accepted.extended()).isTrue();
+        assertThat(accepted.lot().endsAtMs()).isEqualTo(305_000L);
+        assertThat(book.snapshot().getFirst().endsAtMs()).isEqualTo(305_000L);
+    }
+
+    @Test
+    void extendsAtExactWindowBoundary()
+    {
+        final BidOutcome.Accepted accepted = (BidOutcome.Accepted)book.placeBid(1, "bid-A", "An", START, 290_000L);
+
+        assertThat(accepted.extended()).isTrue();
+        assertThat(accepted.lot().endsAtMs()).isEqualTo(300_000L);
+    }
+
+    @Test
+    void doesNotExtendOutsideWindow()
+    {
+        final BidOutcome.Accepted accepted = (BidOutcome.Accepted)book.placeBid(1, "bid-A", "An", START, 289_999L);
+
+        assertThat(accepted.extended()).isFalse();
+        assertThat(accepted.lot().endsAtMs()).isEqualTo(DURATION);
+    }
+
+    @Test
+    void rejectedBidNeverExtends()
+    {
+        book.placeBid(1, "bid-A", "An", START - 1, 295_000L);
+
+        assertThat(book.snapshot().getFirst().endsAtMs()).isEqualTo(DURATION);
+    }
+
+    @Test
+    void closesExpiredLotWithWinner()
+    {
+        book.placeBid(1, "bid-A", "An", START, 1_000L);
+        book.placeBid(1, "bid-B", "Bình", START + INCREMENT, 2_000L);
+
+        final List<LotView> closed = book.closeExpired(DURATION);
+
+        assertThat(closed).hasSize(1);
+        assertThat(closed.getFirst().lotId()).isEqualTo(1);
+        assertThat(closed.getFirst().status()).isEqualTo(LotStatus.CLOSED);
+        assertThat(closed.getFirst().leaderId()).isEqualTo("bid-B");
+        assertThat(closed.getFirst().leaderName()).isEqualTo("Bình");
+        assertThat(closed.getFirst().currentPrice()).isEqualTo(START + INCREMENT);
+    }
+
+    @Test
+    void closesLotWithoutBidsWithNoWinner()
+    {
+        final List<LotView> closed = book.closeExpired(DURATION);
+
+        assertThat(closed).singleElement().satisfies(lot -> {
+            assertThat(lot.status()).isEqualTo(LotStatus.CLOSED);
+            assertThat(lot.hasLeader()).isFalse();
+            assertThat(lot.leaderId()).isEmpty();
+        });
+    }
+
+    @Test
+    void doesNotCloseBeforeEndTime()
+    {
+        assertThat(book.closeExpired(DURATION - 1)).isEmpty();
+        assertThat(book.snapshot().getFirst().status()).isEqualTo(LotStatus.OPEN);
+    }
+
+    @Test
+    void closesEachLotOnlyOnce()
+    {
+        book.closeExpired(DURATION);
+
+        assertThat(book.closeExpired(DURATION + 1)).isEmpty();
+        assertThat(book.closeExpired(599_999L)).isEmpty();
+    }
 }

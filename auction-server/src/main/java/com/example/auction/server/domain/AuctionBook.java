@@ -55,7 +55,12 @@ public final class AuctionBook
         }
 
         lot.acceptBid(bidderId, bidderName, amount);
-        return new BidOutcome.Accepted(lot.view(), false);
+        final boolean extended = lot.endsAtMs() - nowMs <= antiSnipingMs;
+        if (extended)
+        {
+            lot.extendTo(Math.max(lot.endsAtMs(), nowMs + antiSnipingMs));
+        }
+        return new BidOutcome.Accepted(lot.view(), extended);
     }
 
     public List<LotView> snapshot()
