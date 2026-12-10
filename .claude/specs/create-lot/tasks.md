@@ -88,11 +88,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - Done: TC-1.14, 1.15, TC-3.1 fail (không publish gì) → pass; TC-1.17 pass cả trước GREEN như dự kiến, nay có ý nghĩa vì `onLotCreated`/`onLotRejected` có publish; full suite Java 575, FE 17 pass, 0 skipped
 
 - [ ] 9. FE: lot mới trong state, form đăng lot, lot của mình
-- [ ] 9.1 Logic thuần
+- [x] 9.1 Logic thuần
   - Tests: TC-3.6, TC-3.7, TC-P6, TC-4.1, TC-4.2, TC-4.3, TC-4.4, TC-4.5, TC-4.6
   - RED: `frontend/test/auction-state.test.mjs`. Lỗi mong đợi: import `defaultNewLot`, `validateNewLot`, `createLotCommand`, `createReplyOutcome`, `isOwnLot`, `DURATION_PRESETS` là `undefined` (TypeError); `applyEvent` LOT_OPENED trả state không đổi; `errorMessage` trả câu mặc định.
   - GREEN: `frontend/js/auction-state.js`.
   - _Requirements: 3.2, 3.3, 4.1–4.6_
+  - Done: TC-3.6, TC-4.1–4.6 fail (TypeError: hàm chưa export, LOT_OPENED bị bỏ qua, errorMessage trả câu mặc định) → pass; TC-3.7, TC-P6 pass ngay (applyEvent cũ bỏ qua LOT_OPENED, hiển nhiên idempotent), có ý nghĩa sau GREEN; test dùng namespace import lúc RED vì thiếu named export là SyntaxError cả file; full suite Java 575, FE 26 pass, 0 skipped
 - [ ] 9.2 Wiring UI
   - Tests: không có test tự động (xem "Not automated" trong test-plan.md); chỉ dùng hàm của 9.1.
   - GREEN: `frontend/index.html` (nút "New lot", `<dialog id="new-lot">`), `frontend/js/app.js` (submit, `pendingCreateId`, `onReply`, `LOT_OPENED` flash, "Your lot" + disable bid), CSS trong file style hiện có.

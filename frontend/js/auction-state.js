@@ -2,6 +2,15 @@
 // so it is tested with `node --test` and app.js only does wiring and rendering.
 
 export const FEED_LIMIT = 50;
+
+/** Copy of auction-protocol LotLimits: the gateway and server enforce the same rules. */
+export const LOT_LIMITS = Object.freeze({
+  maxNameCodePoints: 64,
+  maxPrice: 1_000_000_000_000_000,
+  minDurationSeconds: 10,
+  maxDurationSeconds: 86_400,
+});
+export const DURATION_PRESETS = Object.freeze([60, 300, 600, 1800, 3600]);
 const IDENTITY_KEY = 'auction.identity';
 const vnd = new Intl.NumberFormat('en-US');
 
@@ -23,8 +32,14 @@ export function applySnapshot(state, msg, nowMs) {
   };
 }
 
-/** Applies a broadcast event; events for lots not in the state are ignored until the next snapshot. */
+/**
+ * Applies a broadcast event. LOT_OPENED adds a lot unless it is already known (e.g. from the snapshot);
+ * other events for lots not in the state are ignored until the next snapshot.
+ */
 export function applyEvent(state, msg, nowMs) {
+  if (msg.type === 'LOT_OPENED') {
+    return applyLotOpened(state, msg, nowMs);
+  }
   const lot = state.lots[msg.lotId];
   if (!lot) {
     return state;
@@ -60,6 +75,20 @@ export function applyEvent(state, msg, nowMs) {
     return withLot(state, next, { at: nowMs, lotId: lot.lotId, kind: 'closed', text });
   }
   return state;
+}
+
+function applyLotOpened(state, msg, nowMs) {
+  if (state.lots[msg.lotId]) {
+    return state;
+  }
+  const { type, ...lot } = msg;
+  return {
+    ...withLot(state, lot, {
+      at: nowMs, lotId: lot.lotId, kind: 'opened',
+      text: `${lot.sellerName} listed "${lot.name}" at ${formatVnd(lot.startingPrice)}`,
+    }),
+    order: [...state.order, lot.lotId],
+  };
 }
 
 function withLot(state, lot, feedEntry) {
@@ -115,6 +144,63 @@ export function formatRemaining(ms) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+/** True when the lot was listed by this bidder; lots from configuration have no seller. */
+export function isOwnLot(lot, bidderId) {
+  return Boolean(lot.sellerId) && lot.sellerId === bidderId;
+}
+
+export function defaultNewLot() {
+  return { name: '', startingPrice: 1000000, minIncrement: 50000, durationSeconds: 300 };
+}
+
+/** Same rules as the gateway (LotLimits). Returns {} when valid, else {field: message}. */
+export function validateNewLot(form) {
+  const errors = {};
+  const name = String(form.name ?? '').trim();
+  const nameLength = [...name].length;
+  if (nameLength < 1 || nameLength > LOT_LIMITS.maxNameCodePoints) {
+    errors.name = `Name must have 1 to ${LOT_LIMITS.maxNameCodePoints} characters.`;
+  }
+  for (const field of ['startingPrice', 'minIncrement']) {
+    const value = form[field];
+    if (!Number.isInteger(value) || value < 1 || value > LOT_LIMITS.maxPrice) {
+      errors[field] = `Enter a whole amount from 1 to ${formatVnd(LOT_LIMITS.maxPrice)}.`;
+    }
+  }
+  const duration = form.durationSeconds;
+  if (!Number.isInteger(duration) || duration < LOT_LIMITS.minDurationSeconds ||
+      duration > LOT_LIMITS.maxDurationSeconds) {
+    errors.durationSeconds = 'Duration must be between 10 seconds and 24 hours.';
+  }
+  return errors;
+}
+
+/** CREATE_LOT payload without requestId (send() adds it). */
+export function createLotCommand(form, identity) {
+  return {
+    type: 'CREATE_LOT',
+    name: String(form.name).trim(),
+    startingPrice: form.startingPrice,
+    minIncrement: form.minIncrement,
+    durationSeconds: form.durationSeconds,
+    sellerName: identity.name,
+  };
+}
+
+/** 'created' / 'failed' for replies to the pending CREATE_LOT, null for anything else. */
+export function createReplyOutcome(msg, pendingRequestId) {
+  if (!pendingRequestId || msg.requestId !== pendingRequestId) {
+    return null;
+  }
+  if (msg.type === 'LOT_CREATED') {
+    return 'created';
+  }
+  if (msg.type === 'LOT_REJECTED' || msg.type === 'ERROR') {
+    return 'failed';
+  }
+  return null;
+}
+
 /** User-facing message for a BID_REJECTED reason or an ERROR code. */
 export function errorMessage(code, extra = {}) {
   switch (code) {
@@ -128,6 +214,12 @@ export function errorMessage(code, extra = {}) {
       return 'You are already the highest bidder.';
     case 'INVALID_AMOUNT':
       return 'Invalid amount.';
+    case 'OWN_LOT':
+      return 'You cannot bid on a lot you listed.';
+    case 'INVALID_LOT':
+      return 'The lot details are not valid.';
+    case 'TOO_MANY_LOTS':
+      return 'Too many lots are open right now. Try again when one closes.';
     case 'INVALID_REQUEST':
       return 'Invalid request.';
     case 'TIMEOUT':

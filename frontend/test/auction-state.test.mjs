@@ -4,6 +4,7 @@ import {
   createState, applySnapshot, applyEvent, suggestedBid, remainingMs, canBid,
   errorMessage, formatVnd, loadOrCreateIdentity, FEED_LIMIT,
   priceChange, formatPct, lotTrades,
+  DURATION_PRESETS, defaultNewLot, validateNewLot, createLotCommand, createReplyOutcome, isOwnLot,
 } from '../js/auction-state.js';
 
 const lot = (over = {}) => ({
@@ -178,4 +179,133 @@ test('lotTrades returns only bids on that lot, newest first', () => {
   assert.deepEqual(lotTrades(state, 1).map((t) => t.amount), [1100000, 1050000]);
   assert.deepEqual(lotTrades(state, 2).map((t) => t.amount), [600000]);
   assert.deepEqual(lotTrades(state, 3), []);
+});
+
+// --- create-lot -------------------------------------------------------------------------------
+
+const opened = (over = {}) => ({
+  type: 'LOT_OPENED', ...lot({ lotId: 9, name: 'Ceramic vase', startingPrice: 200000, currentPrice: 200000,
+    minIncrement: 20000, minNextBid: 200000, endsAt: 67000 }),
+  sellerId: 'seller-1', sellerName: 'Anh', ...over,
+});
+
+test('applyEvent LOT_OPENED appends lot and feed entry', () => {
+  const before = applySnapshot(createState(), { ...snapshot(), lots: [lot(), lot({ lotId: 2 })] }, 10000);
+
+  const after = applyEvent(before, opened(), 10000);
+
+  assert.deepEqual(after.order, [1, 2, 9]);
+  assert.equal(after.lots[9].name, 'Ceramic vase');
+  assert.equal(after.lots[9].sellerId, 'seller-1');
+  assert.equal(after.lots[9].type, undefined, 'the message type is not stored on the lot');
+  assert.equal(after.feed[0].kind, 'opened');
+  assert.equal(after.feed[0].lotId, 9);
+  assert.match(after.feed[0].text, /Anh/);
+  assert.match(after.feed[0].text, /Ceramic vase/);
+  assert.deepEqual(before.order, [1, 2], 'previous state must not be mutated');
+});
+
+test('applyEvent LOT_OPENED ignores a lot already known', () => {
+  const known = applySnapshot(createState(), { ...snapshot(), lots: [lot(), opened({ type: undefined })] }, 10000);
+
+  assert.equal(applyEvent(known, opened(), 10000), known);
+});
+
+function prng(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test('applyEvent LOT_OPENED is idempotent', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const random = prng(seed);
+    let base = applySnapshot(createState(), snapshot(), 10000);
+    for (let i = 0; i < 5; i++) {
+      base = applyEvent(base, opened({ lotId: 4 + Math.floor(random() * 20) }), 10000);
+    }
+    const msg = opened({ lotId: 4 + Math.floor(random() * 20), name: `Lot ${seed}` });
+
+    const once = applyEvent(base, msg, 10000);
+    const twice = applyEvent(once, msg, 10000);
+
+    assert.deepEqual(twice.lots, once.lots, `seed ${seed}`);
+    assert.deepEqual(twice.order, once.order, `seed ${seed}`);
+    assert.deepEqual(twice.feed, once.feed, `seed ${seed}`);
+  }
+});
+
+test('defaultNewLot and presets are valid', () => {
+  const form = defaultNewLot();
+
+  assert.equal(form.name, '');
+  assert.deepEqual(validateNewLot({ ...form, name: 'Vase' }), {});
+  assert.ok(DURATION_PRESETS.length > 0);
+  for (const durationSeconds of DURATION_PRESETS) {
+    assert.deepEqual(validateNewLot({ ...form, name: 'Vase', durationSeconds }), {}, `${durationSeconds}s`);
+  }
+});
+
+test('validateNewLot flags each invalid field', () => {
+  const valid = { name: 'Vase', startingPrice: 1000000, minIncrement: 50000, durationSeconds: 300 };
+  const invalid = [
+    ['name', ''], ['name', '   '], ['name', 'Ấ'.repeat(65)],
+    ['startingPrice', 0], ['startingPrice', 1.5], ['startingPrice', 1e15 + 1], ['startingPrice', NaN],
+    ['minIncrement', 0], ['minIncrement', -1],
+    ['durationSeconds', 9], ['durationSeconds', 86401],
+  ];
+  for (const [field, value] of invalid) {
+    const errors = validateNewLot({ ...valid, [field]: value });
+    assert.deepEqual(Object.keys(errors), [field], `${field}=${value}`);
+    assert.equal(typeof errors[field], 'string');
+  }
+  const boundaries = [
+    ['name', '🎯'.repeat(64)], ['startingPrice', 1], ['startingPrice', 1e15], ['minIncrement', 1],
+    ['durationSeconds', 10], ['durationSeconds', 86400],
+  ];
+  for (const [field, value] of boundaries) {
+    assert.deepEqual(validateNewLot({ ...valid, [field]: value }), {}, `${field}=${value}`);
+  }
+});
+
+test('createLotCommand builds the CREATE_LOT payload', () => {
+  const command = createLotCommand(
+    { name: '  Vase  ', startingPrice: 1000000, minIncrement: 50000, durationSeconds: 600 },
+    { bidderId: 'b-1', name: 'Anh' });
+
+  assert.deepEqual(command, {
+    type: 'CREATE_LOT', name: 'Vase', startingPrice: 1000000, minIncrement: 50000, durationSeconds: 600,
+    sellerName: 'Anh',
+  });
+});
+
+test('createReplyOutcome routes replies of the pending create', () => {
+  assert.equal(createReplyOutcome({ type: 'LOT_CREATED', requestId: 'c1', lotId: 9 }, 'c1'), 'created');
+  assert.equal(createReplyOutcome({ type: 'LOT_REJECTED', requestId: 'c1', reason: 'INVALID_LOT' }, 'c1'), 'failed');
+  assert.equal(createReplyOutcome({ type: 'ERROR', requestId: 'c1', code: 'TIMEOUT' }, 'c1'), 'failed');
+  assert.equal(createReplyOutcome({ type: 'LOT_CREATED', requestId: 'c2', lotId: 9 }, 'c1'), null);
+  assert.equal(createReplyOutcome({ type: 'ERROR', requestId: 'c1', code: 'TIMEOUT' }, null), null);
+  assert.equal(createReplyOutcome({ type: 'BID_ACCEPTED', requestId: 'c1' }, 'c1'), null);
+});
+
+test('errorMessage maps lot creation codes', () => {
+  const fallback = errorMessage('SOMETHING_NEW');
+  const messages = ['INVALID_LOT', 'TOO_MANY_LOTS', 'OWN_LOT'].map((code) => errorMessage(code));
+
+  for (const message of messages) {
+    assert.notEqual(message, fallback);
+  }
+  assert.equal(new Set(messages).size, 3);
+});
+
+test('isOwnLot matches only the seller', () => {
+  assert.equal(isOwnLot(lot({ sellerId: 'b-1' }), 'b-1'), true);
+  assert.equal(isOwnLot(lot({ sellerId: 'b-2' }), 'b-1'), false);
+  assert.equal(isOwnLot(lot({ sellerId: '' }), 'b-1'), false);
+  assert.equal(isOwnLot(lot({ sellerId: '' }), ''), false);
+  assert.equal(isOwnLot(lot(), 'b-1'), false, 'lot without sellerId field');
 });
