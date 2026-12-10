@@ -2,10 +2,19 @@
 
 Port of the [Aeron Cookbook RPC sample](https://github.com/aeron-io/aeron-cookbook-code/tree/main/aeron-core/src/main/java/com/aeroncookbook/aeron/rpc) to a Maven multi-module project, extended into a **realtime auction**: the browser bids through MQTT, a gateway forwards to the Aeron server with SBE, and results are broadcast back to every open tab.
 
-```
-Browser ──MQTT/WS──▶ EMQX ──MQTT──▶ auction-gateway ──Aeron UDP + SBE──▶ auction-server
-Browser ◀─WS broadcast── EMQX ◀──MQTT── auction-gateway ◀──Aeron UDP + SBE── auction-server
-```
+## Architecture
+
+![Live auction architecture](docs/architecture.svg)
+
+1. A browser tab publishes a JSON command (`PLACE_BID`, `GET_SNAPSHOT`) to `auction/cmd/{bidderId}` over MQTT/WebSocket.
+2. EMQX delivers it to **auction-gateway**, which validates it, assigns a correlation id and sends an SBE request to **auction-server** over Aeron UDP (port 2000).
+3. The server applies it to the auction book on its single agent thread and answers on the return channel (port 2001) that the gateway opened with a `ConnectRequest`, as in the cookbook sample.
+4. The gateway publishes the answer to `auction/reply/{bidderId}` (only the sender sees it). Lot changes go to `auction/events`, which EMQX broadcasts to every open tab.
+5. The gateway also serves the static FE on `http://localhost:8080`.
+
+The diagram source is [`docs/architecture.html`](docs/architecture.html), drawn with the diagram-design skill; `docs/architecture.svg` is exported from it.
+
+### Modules
 
 - **auction-server**:
   - One agent thread owns all auction state.
