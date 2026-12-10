@@ -3,26 +3,27 @@
 Focused test:
 - Unit: `./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false`
 - IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>`
-- FE: `node --test frontend/test/`
+- FE: `node --test 'frontend/test/**/*.test.mjs'`
 
-Full suite: `./mvnw verify && node --test frontend/test/`
+Full suite: `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'`
 
 Definition of done for every task:
 1. Its test cases were written first and seen failing for the expected reason (RED).
 2. The minimal code makes them pass (GREEN), then the code is cleaned up with tests still green (REFACTOR).
 3. The full suite passes. No test is skipped, disabled or weakened.
 
-- [ ] 0. Establish the test baseline
+- [x] 0. Establish the test baseline
   - Parent `pom.xml`:
-    - `dependencyManagement`: Aeron 1.54.4, SBE 1.42.1, Paho 1.2.5, Jackson, slf4j/logback, JUnit BOM 6.1.3, AssertJ 3.27.7, Mockito, Awaitility, Testcontainers 2.0.5.
+    - `dependencyManagement`: Aeron 1.54.4, SBE 1.42.1, Paho 1.2.5, Jackson, slf4j/logback, JUnit BOM 6.1.3, AssertJ 3.27.7, Awaitility, Testcontainers 2.0.5.
     - `pluginManagement`: compiler `release 25`; Enforcer `requireJavaVersion [25,)`; Surefire/Failsafe 3.6.1 with argLine `--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED`; exec, build-helper, shade.
   - Maven Wrapper (`mvn wrapper:wrapper`).
   - `.mvn/jvm.config` with the Unsafe/native-access flags so `exec:java` (SbeTool) does not print JDK 25 warnings.
   - Modules `auction-protocol`, `auction-server`, `auction-gateway`, `auction-e2e` with an empty pom; `frontend/` with an empty `test/`.
   - `.gitignore` also ignores `target/`.
-  - Run `./mvnw verify` and `node --test frontend/test/`, then record the baseline in test-plan.md (expected: BUILD SUCCESS, 0 tests).
+  - Run `./mvnw verify` and `node --test 'frontend/test/**/*.test.mjs'`, then record the baseline in test-plan.md (expected: BUILD SUCCESS, 0 tests).
+  - Done: baseline recorded: mvn verify BUILD SUCCESS 0 tests; node --test 0 tests. Mockito dropped: AeronSender takes an `Offerer` function (`Publication::offer`) so no mock is needed.
 
-- [ ] 1. SBE schema and codecs generated at build time
+- [x] 1. SBE schema and codecs generated at build time
   - Tests: TC-2.1, TC-2.2, TC-2.3, TC-2.4, TC-2.5, TC-2.6, TC-P4
   - RED: write `auction-protocol/src/test/java/com/example/auction/protocol/CodecRoundTripTest.java`. Expected failure: compile error, the `com.example.auction.protocol.sbe` classes do not exist yet. Then add a schema containing only `messageHeader` + `ConnectRequest` to get an assertion-level RED for the remaining messages. Honest note: codecs are generated, so the main RED is "class does not exist"; for that step, the build failing at the right spot counts as RED.
   - GREEN:
@@ -30,13 +31,15 @@ Definition of done for every task:
     - `exec-maven-plugin` runs `SbeTool` at `generate-sources`, and `build-helper` adds the source directory.
   - REFACTOR: shared encode/decode helpers in the test (buffer + header).
   - _Requirements: 2.1, 2.2, 2.3, 1.3_
+  - Done: TC-2.1–2.6, TC-P4 failed to compile (package protocol.sbe does not exist) → schema + SbeTool codegen → 56 pass; full suite BUILD SUCCESS
 
-- [ ] 2. `AeronSender` sends with bounded retries
+- [x] 2. `AeronSender` sends with bounded retries
   - Tests: TC-3.6, TC-3.7, TC-3.8
-  - RED: `auction-protocol/src/test/java/.../AeronSenderTest.java` with a Mockito stub of `Publication.offer`. Expected failure: `send` (empty skeleton returning `false`) → TC-3.6 asserts true and fails.
+  - RED: `auction-protocol/src/test/java/.../AeronSenderTest.java` with a lambda `Offerer` returning scripted results. Expected failure: `send` (empty skeleton returning `false`) → TC-3.6 asserts true and fails.
   - GREEN: `MessageSink`, `AeronSender` in `com.example.auction.protocol`.
   - REFACTOR: none expected.
   - _Requirements: 3.5_
+  - Done: TC-3.6, 3.7, 3.8 failed (skeleton returned false / 0 offer calls) → pass; full suite BUILD SUCCESS (59 tests)
 
 - [ ] 3. Lot configuration and core bid rules
 - [ ] 3.1 Parse lots from configuration
@@ -154,7 +157,7 @@ Definition of done for every task:
   - _Requirements: 7.2, 6.1–6.5, 6.7, 6.8, 5.3, 5.5_
 
 - [ ] 16. Final verification
-  - From a clean state: `./mvnw clean verify && node --test frontend/test/` all pass, 0 skipped (TC-1.1).
+  - From a clean state: `./mvnw clean verify && node --test 'frontend/test/**/*.test.mjs'` all pass, 0 skipped (TC-1.1).
   - TC-1.2: `./mvnw -pl auction-server dependency:tree` and `-pl auction-gateway` do not contain each other.
   - TC-1.3: generated codecs exist only in `target/generated-sources/sbe`.
   - TC-1.4: `java -jar` both jars, check the "started" log, stop with Ctrl+C cleanly.
