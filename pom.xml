@@ -33,7 +33,7 @@
         <awaitility.version>4.4.0</awaitility.version>
         <testcontainers.version>2.0.5</testcontainers.version>
 
-        <emqx.image>emqx/emqx:5.10.0</emqx.image>
+        <emqx.image>emqx/emqx:5.10.6</emqx.image>
 
         <aeron.jvm.flags>--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED</aeron.jvm.flags>
     </properties>

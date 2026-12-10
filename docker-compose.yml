@@ -1,0 +1,18 @@
+# Local MQTT broker for the live auction demo.
+#   1883  MQTT over TCP   (auction-gateway)
+#   8083  MQTT over WebSocket, path /mqtt (browser FE)
+#   18083 EMQX dashboard  (admin / public)
+# Keep the image tag in sync with <emqx.image> in the parent pom (used by the integration tests).
+services:
+  emqx:
+    image: emqx/emqx:5.10.6
+    container_name: auction-emqx
+    ports:
+      - "1883:1883"
+      - "8083:8083"
+      - "18083:18083"
+    healthcheck:
+      test: ["CMD", "/opt/emqx/bin/emqx", "ctl", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12

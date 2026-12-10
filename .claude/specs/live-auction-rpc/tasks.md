@@ -134,7 +134,7 @@ Definition of done for every task:
   - _Requirements: 1.4, 1.5, 3.1, 3.3, 3.4, 3.6, 3.7_
   - Done: TC-1.8, 1.9 failed (skeleton) → pass. Process deviation: GatewayAgent was written before AeronRpcIT, so RED for TC-3.1/3.3/3.5/3.10/3.13 was not seen first; made up for it by mutation: never-READY agent → 5/5 IT fail, no disconnect detection → TC-3.13 fails. Also fixed: shade replaced the server's main artifact (duplicate classes on the e2e classpath) → outputFile; focused IT command needs -Dfailsafe.failIfNoSpecifiedTests=false. Full suite 396 tests green (5 IT)
 
-- [ ] 12. EMQX bridge using Paho, plus docker-compose
+- [x] 12. EMQX bridge using Paho, plus docker-compose
   - Tests: TC-5.1, TC-5.2, TC-5.25
   - RED: `auction-gateway/src/test/java/.../mqtt/PahoMqttPortIT.java` (Testcontainers `emqx/emqx:5.10.x`; kicks the client through the REST API with `admin/public` → API key / basic auth as described in the EMQX 5 docs). Expected failure: the `PahoMqttPort` skeleton neither connects nor delivers, so Awaitility times out.
   - GREEN:
@@ -142,6 +142,7 @@ Definition of done for every task:
     - Wire it into `GatewayRuntime`.
     - `docker-compose.yml` with EMQX on 1883/8083/18083, using the same image tag as the IT.
   - _Requirements: 5.1, 5.9, 7.1_
+  - Done: TC-5.1, 5.2, 5.25 failed (skeleton never subscribes: ConditionTimeout) → pass on EMQX 5.10.6 (Testcontainers). Test-helper fix: the EMQX REST API needs HTTP/1.1 (JDK HttpClient h2c upgrade → EOF). Mutant 'no resubscribe on reconnect' → TC-5.25 fails. Also GatewayMain + shaded auction-gateway.jar + docker-compose.yml. Full suite 399 tests green
 
 - [ ] 13. Serve static FE from the gateway
   - Tests: TC-7.4, TC-7.5, TC-7.6, TC-7.7
