@@ -1,0 +1,165 @@
+# Implementation Plan
+
+Focused test:
+- Unit: `./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false`
+- IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>`
+- FE: `node --test frontend/test/`
+
+Full suite: `./mvnw verify && node --test frontend/test/`
+
+Definition of done for every task:
+1. Its test cases were written first and seen failing for the expected reason (RED).
+2. The minimal code makes them pass (GREEN), then the code is cleaned up with tests still green (REFACTOR).
+3. The full suite passes. No test is skipped, disabled or weakened.
+
+- [ ] 0. Establish the test baseline
+  - Parent `pom.xml`:
+    - `dependencyManagement`: Aeron 1.54.4, SBE 1.42.1, Paho 1.2.5, Jackson, slf4j/logback, JUnit BOM 6.1.3, AssertJ 3.27.7, Mockito, Awaitility, Testcontainers 2.0.5.
+    - `pluginManagement`: compiler `release 25`; Enforcer `requireJavaVersion [25,)`; Surefire/Failsafe 3.6.1 with argLine `--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED`; exec, build-helper, shade.
+  - Maven Wrapper (`mvn wrapper:wrapper`).
+  - `.mvn/jvm.config` with the Unsafe/native-access flags so `exec:java` (SbeTool) does not print JDK 25 warnings.
+  - Modules `auction-protocol`, `auction-server`, `auction-gateway`, `auction-e2e` with an empty pom; `frontend/` with an empty `test/`.
+  - `.gitignore` also ignores `target/`.
+  - Run `./mvnw verify` and `node --test frontend/test/`, then record the baseline in test-plan.md (expected: BUILD SUCCESS, 0 tests).
+
+- [ ] 1. SBE schema and codecs generated at build time
+  - Tests: TC-2.1, TC-2.2, TC-2.3, TC-2.4, TC-2.5, TC-2.6, TC-P4
+  - RED: write `auction-protocol/src/test/java/com/example/auction/protocol/CodecRoundTripTest.java`. Expected failure: compile error, the `com.example.auction.protocol.sbe` classes do not exist yet. Then add a schema containing only `messageHeader` + `ConnectRequest` to get an assertion-level RED for the remaining messages. Honest note: codecs are generated, so the main RED is "class does not exist"; for that step, the build failing at the right spot counts as RED.
+  - GREEN:
+    - `auction-protocol/src/main/resources/sbe/auction-schema.xml` (8 messages, 3 enums).
+    - `exec-maven-plugin` runs `SbeTool` at `generate-sources`, and `build-helper` adds the source directory.
+  - REFACTOR: shared encode/decode helpers in the test (buffer + header).
+  - _Requirements: 2.1, 2.2, 2.3, 1.3_
+
+- [ ] 2. `AeronSender` sends with bounded retries
+  - Tests: TC-3.6, TC-3.7, TC-3.8
+  - RED: `auction-protocol/src/test/java/.../AeronSenderTest.java` with a Mockito stub of `Publication.offer`. Expected failure: `send` (empty skeleton returning `false`) → TC-3.6 asserts true and fails.
+  - GREEN: `MessageSink`, `AeronSender` in `com.example.auction.protocol`.
+  - REFACTOR: none expected.
+  - _Requirements: 3.5_
+
+- [ ] 3. Lot configuration and core bid rules
+- [ ] 3.1 Parse lots from configuration
+  - Tests: TC-1.10, TC-1.11, TC-1.12
+  - RED: `auction-server/src/test/java/com/example/auction/server/domain/LotSpecParserTest.java`. Expected failure: `parse` returns an empty list or throws `UnsupportedOperationException`.
+  - GREEN: `LotSpec`, `LotSpecParser`.
+  - _Requirements: 1.5, 4.1_
+- [ ] 3.2 Accept and reject bids
+  - Tests: TC-4.1, TC-4.2, TC-4.3, TC-4.4, TC-4.5, TC-4.6, TC-4.7, TC-4.8, TC-4.9, TC-4.10, TC-4.11, TC-4.12, TC-4.21
+  - RED: `auction-server/src/test/java/.../domain/AuctionBookTest.java`. Expected failure: `placeBid` skeleton returns `Rejected(UNKNOWN_LOT)` for every bid, and `snapshot()` returns an empty list.
+    - TC-4.7 needs `closeExpired`: in this task, write the minimal version (close when `now ≥ endsAt`, no winner yet).
+  - GREEN: `AuctionBook`, `Lot`, `LotView`, `LotStatus`, `BidOutcome`, `RejectReason` in `auction-server/.../domain/`, checking in the order described in the design.
+  - REFACTOR: move rule checks into small private methods; keep `Lot` mutable but `LotView` immutable.
+  - _Requirements: 4.1–4.8, 4.11_
+
+- [ ] 4. Anti-sniping, lot closing and auction-rule properties
+  - Tests: TC-4.13, TC-4.14, TC-4.15, TC-4.16, TC-4.17, TC-4.18, TC-4.19, TC-4.20, TC-P1, TC-P2, TC-P3, TC-P6
+  - RED: add tests to `AuctionBookTest` and create `AuctionBookPropertyTest`. Expected failure:
+    - `endsAtMs` is never extended (TC-4.13/14 fail).
+    - `closeExpired` does not record the winner, or returns a lot again on a second call (TC-4.17/20).
+    - TC-P1/P2 may already pass after task 3. If so, record that in this file as "behavior already exists" and check the generator by temporarily breaking the rule (record the result).
+  - GREEN: anti-sniping logic in `placeBid`; `closeExpired` returns each lot only once, with the winner.
+  - REFACTOR: none expected.
+  - _Requirements: 4.2, 4.3, 4.5, 4.8, 4.9, 4.10_
+
+- [ ] 5. Server handler: SBE ↔ `AuctionBook`
+  - Tests: TC-2.7, TC-2.8, TC-3.2, TC-3.4, TC-4.22, TC-4.23, TC-4.24, TC-4.25, TC-4.26, TC-4.27
+  - RED: `auction-server/src/test/java/.../transport/ServerMessageHandlerTest.java` using `CapturingSink` (test fixture) and `CachedEpochClock`. Expected failure: the `onMessage` skeleton does nothing, so the sink receives 0 messages.
+  - GREEN: `ServerMessageHandler`, `ConnectionListener`, `ServerAdapter` (`FragmentHandler` delegating to the handler).
+  - REFACTOR: dispatch with `switch` on `templateId`; reuse encoders/buffer (no per-message allocation).
+  - _Requirements: 2.4, 3.2, 3.4, 4.2, 4.3, 4.10, 4.11, 4.12_
+
+- [ ] 6. Server configuration, agent and runtime
+  - Tests: TC-1.5, TC-1.6, TC-1.7
+  - RED: `auction-server/src/test/java/.../ServerConfigTest.java`. Expected failure: the `ServerConfig.from` skeleton returns null/0.
+  - GREEN:
+    - `ServerConfig`.
+    - `ServerAgent`: non-blocking duty cycle; opens the return publication when a `ConnectRequest` arrives and attaches the sink once it is connected; calls `handler.onTimer()`.
+    - `ServerRuntime` (embedded MediaDriver + Aeron + AgentRunner, `AutoCloseable`).
+    - `ServerMain` (`ShutdownSignalBarrier`).
+    - Shade plugin builds `auction-server.jar` with `Main-Class` and `Add-Opens`.
+  - Note: `ServerAgent`/`ServerRuntime` are tested at the Aeron level in task 11 (TC-3.1, 3.3, 3.10, 3.13), because the test needs the gateway too, in the `auction-e2e` module.
+  - _Requirements: 1.4, 1.5, 3.2, 3.3, 3.6, 4.12_
+
+- [ ] 7. Parse and validate FE commands (JSON)
+  - Tests: TC-5.3, TC-5.4, TC-5.12, TC-5.13, TC-5.14, TC-5.15, TC-5.16, TC-5.17, TC-5.18
+  - RED: `auction-gateway/src/test/java/com/example/auction/gateway/command/FeCommandParserTest.java`. Expected failure: the `parse` skeleton returns null, so valid cases fail on their assertions, and invalid cases fail because no `ValidationException` is thrown.
+  - GREEN: `FeCommand` (sealed), `FeCommandParser` (Jackson tree, `isIntegralNumber` + `canConvertToLong`), `ValidationException` (carries `requestId` when available).
+  - REFACTOR: gather the field-reading helpers in one place.
+  - _Requirements: 5.2, 5.5, 5.6_
+
+- [ ] 8. Pending request table and timeout
+  - Tests: TC-5.20, TC-5.21
+  - RED: `auction-gateway/src/test/java/.../core/PendingRequestsTest.java`. Expected failure: `expire` always returns empty.
+  - GREEN: `PendingRequests`, `PendingRequest` (`Long2ObjectHashMap` from Agrona, correlation is a sequence counter).
+  - _Requirements: 3.4, 5.7_
+
+- [ ] 9. Decode server messages and build JSON for the FE
+  - Tests: TC-2.9, TC-5.26, TC-5.10
+  - RED:
+    - `auction-gateway/src/test/java/.../aeron/GatewayAdapterTest.java`: encodes with the real SBE codec and records listener calls. Expected failure: the listener is never called.
+    - `.../json/ReplyJsonTest.java`: expected failure, the JSON still contains winner fields that are null.
+  - GREEN: `ServerMessageListener`, `GatewayAdapter`, `ReplyJson`.
+  - _Requirements: 2.1, 2.4, 5.3, 5.4_
+
+- [ ] 10. `GatewayBridge`: route FE ↔ Server
+  - Tests: TC-3.9, TC-3.11, TC-3.12, TC-5.5, TC-5.6, TC-5.7, TC-5.8, TC-5.9, TC-5.11, TC-5.19, TC-5.22, TC-5.23, TC-5.24, TC-P5
+  - RED: `auction-gateway/src/test/java/.../core/GatewayBridgeTest.java` and `GatewayBridgePropertyTest.java`, with `FakeMqttPort`, `CapturingSink`, `CachedEpochClock`. Expected failure: the bridge skeleton publishes nothing.
+  - GREEN: `GatewayBridge`, `RequestEncoder`, `InboundCommand`, `MqttPort`.
+  - REFACTOR: one method handles "complete pending → publish reply" for the 3 response types.
+  - _Requirements: 3.4, 3.5, 3.7, 5.2–5.8_
+
+- [ ] 11. Gateway agent and Aeron RPC over real UDP
+  - Tests: TC-1.8, TC-1.9, TC-3.1, TC-3.3, TC-3.5, TC-3.10, TC-3.13
+  - RED:
+    - `auction-gateway/src/test/java/.../GatewayConfigTest.java`. Expected failure: the skeleton returns default zero values.
+    - `auction-e2e/src/test/java/com/example/auction/e2e/AeronRpcIT.java`, using `ServerRuntime` + `GatewayRuntime` (with `FakeMqttPort` injected, free UDP ports). Expected failure: the `GatewayAgent` skeleton never reaches READY, so the Awaitility wait times out.
+  - GREEN:
+    - `GatewayConfig`.
+    - `GatewayAgent`: connection state machine; `ManyToOneConcurrentArrayQueue`; detects disconnects and reconnects.
+    - `GatewayRuntime`, `GatewayMain`.
+    - Shade builds `auction-gateway.jar`.
+    - Fix `ServerAgent` if the IT exposes reconnect problems, for example the server needing to replace its publication when a new `ConnectRequest` arrives.
+  - REFACTOR: check that nothing in `doWork` blocks (no `while` loops waiting on a connection).
+  - _Requirements: 1.4, 1.5, 3.1, 3.3, 3.4, 3.6, 3.7_
+
+- [ ] 12. EMQX bridge using Paho, plus docker-compose
+  - Tests: TC-5.1, TC-5.2, TC-5.25
+  - RED: `auction-gateway/src/test/java/.../mqtt/PahoMqttPortIT.java` (Testcontainers `emqx/emqx:5.10.x`; kicks the client through the REST API with `admin/public` → API key / basic auth as described in the EMQX 5 docs). Expected failure: the `PahoMqttPort` skeleton neither connects nor delivers, so Awaitility times out.
+  - GREEN:
+    - `PahoMqttPort` (`MqttAsyncClient`, auto-reconnect, `connectComplete` → subscribe, publish QoS 1).
+    - Wire it into `GatewayRuntime`.
+    - `docker-compose.yml` with EMQX on 1883/8083/18083, using the same image tag as the IT.
+  - _Requirements: 5.1, 5.9, 7.1_
+
+- [ ] 13. Serve static FE from the gateway
+  - Tests: TC-7.4, TC-7.5, TC-7.6, TC-7.7
+  - RED: `auction-gateway/src/test/java/.../http/StaticFileServerTest.java` (port 0, `java.net.http.HttpClient`). Expected failure: the skeleton returns 404 for every path.
+    - Also add minimal `frontend/index.html`, `frontend/js/app.js` (placeholder), and the `<resource>` config copying `../frontend` → `web/` excluding `test/**`.
+  - GREEN: `StaticFileServer` (content type by file extension, path normalization, rejects `..`); start/stop in `GatewayRuntime`.
+  - _Requirements: 7.3, 6.8_
+
+- [ ] 14. Pure FE logic (`auction-state.js`)
+  - Tests: TC-6.1, TC-6.2, TC-6.3, TC-6.4, TC-6.5, TC-6.6, TC-6.7, TC-6.8, TC-6.9, TC-6.10, TC-6.11
+  - RED: `frontend/test/auction-state.test.mjs`. Expected failure: the exported functions are empty skeletons, so assertions fail.
+  - GREEN: `frontend/js/auction-state.js` (ES module, no DOM access): `applySnapshot`, `applyEvent`, `suggestedBid`, `remainingMs`, `canBid`, `errorMessageVi`, `formatVnd`, `loadOrCreateIdentity`.
+  - _Requirements: 6.1–6.6_
+
+- [ ] 15. Complete UI and end-to-end flow
+  - Tests: TC-7.1, TC-7.2, TC-7.3
+  - RED: `auction-e2e/src/test/java/.../AuctionE2EIT.java` (EMQX Testcontainers + both runtimes, 2 Paho clients acting as FEs). Expected failure: whatever the earlier tasks have not wired yet (for example `GatewayRuntime` not connecting `PahoMqttPort` to the bridge/queue). If everything already passes, record "behavior already exists" and check the test by temporarily cutting the publish to `auction/events`.
+  - GREEN:
+    - Fix the wiring.
+    - Complete `frontend/index.html`, `css/style.css`, `js/app.js`: MQTT.js over CDN; connect/subscribe/snapshot on every `connect`; render lots, countdown, bid form, feed, toast, "Mất kết nối" (disconnected) badge.
+  - _Requirements: 7.2, 6.1–6.5, 6.7, 6.8, 5.3, 5.5_
+
+- [ ] 16. Final verification
+  - From a clean state: `./mvnw clean verify && node --test frontend/test/` all pass, 0 skipped (TC-1.1).
+  - TC-1.2: `./mvnw -pl auction-server dependency:tree` and `-pl auction-gateway` do not contain each other.
+  - TC-1.3: generated codecs exist only in `target/generated-sources/sbe`.
+  - TC-1.4: `java -jar` both jars, check the "started" log, stop with Ctrl+C cleanly.
+  - 7.1: `docker compose up -d`, then `nc -z localhost 1883 && nc -z localhost 8083`.
+  - Manual checklist for 6.x in test-plan.md ("Not automated").
+  - Review 4.12: `AuctionBook` is only called from the agent thread.
+  - Each TC in test-plan.md maps to a passing test or a recorded check.
+  - Write `README.md` (how to run: compose → server → gateway → open `http://localhost:8080`).
