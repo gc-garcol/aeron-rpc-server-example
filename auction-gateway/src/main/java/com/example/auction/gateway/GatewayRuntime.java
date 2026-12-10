@@ -4,6 +4,7 @@ import com.example.auction.gateway.aeron.GatewayAgent;
 import com.example.auction.gateway.core.GatewayBridge;
 import com.example.auction.gateway.core.InboundCommand;
 import com.example.auction.gateway.core.PendingRequests;
+import com.example.auction.gateway.http.StaticFileServer;
 import com.example.auction.gateway.json.ReplyJson;
 import com.example.auction.gateway.mqtt.MqttConnector;
 import com.example.auction.gateway.mqtt.MqttPort;
@@ -35,6 +36,7 @@ public final class GatewayRuntime implements AutoCloseable
     private final AgentRunner agentRunner;
     private final Thread agentThread;
     private final MqttPort mqtt;
+    private final StaticFileServer httpServer;
 
     private GatewayRuntime(final GatewayConfig config, final MqttConnector connector)
     {
@@ -53,6 +55,7 @@ public final class GatewayRuntime implements AutoCloseable
         agentRunner = new AgentRunner(
             new SleepingMillisIdleStrategy(1), ex -> LOG.error("gateway agent error", ex), null, agent);
         agentThread = AgentRunner.startOnThread(agentRunner);
+        httpServer = StaticFileServer.start(config.httpPort(), "web");
         LOG.info("auction gateway started, aeron dir {}", mediaDriver.aeronDirectoryName());
     }
 
@@ -83,6 +86,11 @@ public final class GatewayRuntime implements AutoCloseable
         return mediaDriver.aeronDirectoryName();
     }
 
+    public int httpPort()
+    {
+        return httpServer.port();
+    }
+
     public Thread agentThread()
     {
         return agentThread;
@@ -91,7 +99,7 @@ public final class GatewayRuntime implements AutoCloseable
     @Override
     public void close()
     {
-        CloseHelper.quietCloseAll(agentRunner, mqtt instanceof AutoCloseable c ? c : null, aeron, mediaDriver);
+        CloseHelper.quietCloseAll(httpServer, agentRunner, mqtt instanceof AutoCloseable c ? c : null, aeron, mediaDriver);
         LOG.info("auction gateway stopped");
     }
 }

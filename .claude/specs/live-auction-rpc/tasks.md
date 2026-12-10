@@ -144,12 +144,13 @@ Definition of done for every task:
   - _Requirements: 5.1, 5.9, 7.1_
   - Done: TC-5.1, 5.2, 5.25 failed (skeleton never subscribes: ConditionTimeout) → pass on EMQX 5.10.6 (Testcontainers). Test-helper fix: the EMQX REST API needs HTTP/1.1 (JDK HttpClient h2c upgrade → EOF). Mutant 'no resubscribe on reconnect' → TC-5.25 fails. Also GatewayMain + shaded auction-gateway.jar + docker-compose.yml. Full suite 399 tests green
 
-- [ ] 13. Serve static FE from the gateway
+- [x] 13. Serve static FE from the gateway
   - Tests: TC-7.4, TC-7.5, TC-7.6, TC-7.7
   - RED: `auction-gateway/src/test/java/.../http/StaticFileServerTest.java` (port 0, `java.net.http.HttpClient`). Expected failure: the skeleton returns 404 for every path.
     - Also add minimal `frontend/index.html`, `frontend/js/app.js` (placeholder), and the `<resource>` config copying `../frontend` → `web/` excluding `test/**`.
   - GREEN: `StaticFileServer` (content type by file extension, path normalization, rejects `..`); start/stop in `GatewayRuntime`.
   - _Requirements: 7.3, 6.8_
+  - Done: TC-7.4–7.7: 6/6 failed (skeleton: connection refused, frontend not packaged) → pass; StaticFileServer started and closed in GatewayRuntime; jar contains web/ without test/. Full suite 405 tests green
 
 - [ ] 14. Pure FE logic (`auction-state.js`)
   - Tests: TC-6.1, TC-6.2, TC-6.3, TC-6.4, TC-6.5, TC-6.6, TC-6.7, TC-6.8, TC-6.9, TC-6.10, TC-6.11
