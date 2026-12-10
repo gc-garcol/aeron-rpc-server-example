@@ -87,6 +87,45 @@ button.ghost {
 }
 button.ghost:hover { color: var(--text); border-color: var(--muted); }
 
+button.list-lot {
+    background: var(--brand);
+    border: none;
+    color: #181a20;
+    border-radius: 4px;
+    padding: 0.35rem 0.8rem;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+button.list-lot:hover { background: var(--brand-hover); }
+
+/* ---------- new lot dialog ---------- */
+.dialog {
+    width: min(420px, calc(100vw - 2rem));
+    padding: 0;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.dialog-head h2 { margin: 0; font-size: 1rem; }
+.dialog .order-form { gap: 0.4rem; }
+.field.text input { text-align: left; }
+.field select {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-size: 1rem;
+    text-align: right;
+}
+.field select option { background: var(--panel-2); }
+.field.invalid { border-color: var(--down); }
+.field-error { margin: 0 0 0.3rem; min-height: 1em; font-size: 0.75rem; color: var(--down); }
+.note.error { color: var(--down); }
+
 /* ---------- terminal grid ---------- */
 .terminal {
     display: grid;
@@ -274,6 +313,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .feed time { color: var(--muted); flex: none; }
 .feed li.bid span { color: var(--text); }
 .feed li.closed span { color: var(--muted); }
+.feed li.opened span { color: var(--brand); }
 
 /* ---------- toasts ---------- */
 .toasts { position: fixed; right: 1rem; top: 68px; display: flex; flex-direction: column; gap: 0.5rem; z-index: 10; }

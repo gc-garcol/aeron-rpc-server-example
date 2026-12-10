@@ -4,6 +4,7 @@ import {
   createState, applySnapshot, applyEvent, suggestedBid, remainingMs, canBid,
   errorMessage, formatVnd, formatRemaining, loadOrCreateIdentity,
   priceChange, formatPct, lotTrades,
+  DURATION_PRESETS, defaultNewLot, validateNewLot, createLotCommand, createReplyOutcome, isOwnLot,
 } from './auction-state.js';
 
 const EVENTS_TOPIC = 'auction/events';
@@ -20,6 +21,8 @@ let requestSeq = 0;
 let selectedId = null;
 let lastFilledMin = null;
 let filter = '';
+// requestId of the CREATE_LOT waiting for an answer, null when none.
+let pendingCreateId = null;
 const rows = new Map();
 // Price of each lot when the snapshot arrived: the left edge of the chart.
 const baselines = new Map();
@@ -56,6 +59,84 @@ $('bid-form').addEventListener('submit', (event) => {
   }
 });
 
+// ---------- new lot dialog ----------
+
+const newLotFields = { name: $('nl-name'), startingPrice: $('nl-start'), minIncrement: $('nl-step'),
+  durationSeconds: $('nl-duration') };
+
+for (const seconds of DURATION_PRESETS) {
+  const option = document.createElement('option');
+  option.value = String(seconds);
+  option.textContent = seconds < 3600 ? `${seconds / 60} min` : `${seconds / 3600} h`;
+  newLotFields.durationSeconds.append(option);
+}
+
+function fillNewLotForm(form) {
+  for (const [field, input] of Object.entries(newLotFields)) {
+    input.value = String(form[field]);
+  }
+}
+
+function readNewLotForm() {
+  // Empty or non-numeric inputs become NaN, which validateNewLot reports.
+  const number = (input) => (input.value.trim() === '' ? NaN : Number(input.value));
+  return {
+    name: newLotFields.name.value,
+    startingPrice: number(newLotFields.startingPrice),
+    minIncrement: number(newLotFields.minIncrement),
+    durationSeconds: number(newLotFields.durationSeconds),
+  };
+}
+
+function showNewLotErrors(errors) {
+  for (const [field, input] of Object.entries(newLotFields)) {
+    input.closest('.field').classList.toggle('invalid', field in errors);
+    document.querySelector(`.field-error[data-for="${field}"]`).textContent = errors[field] ?? '';
+  }
+}
+
+function setCreatePending(requestId) {
+  pendingCreateId = requestId;
+  $('nl-submit').disabled = requestId !== null;
+  $('nl-submit').textContent = requestId !== null ? 'Listing…' : 'List lot';
+}
+
+$('new-lot-open').addEventListener('click', () => {
+  if (pendingCreateId === null && newLotFields.name.value === '') {
+    fillNewLotForm(defaultNewLot());
+  }
+  showNewLotErrors({});
+  $('nl-note').textContent = '';
+  $('new-lot').showModal();
+  newLotFields.name.focus();
+});
+$('new-lot-close').addEventListener('click', () => $('new-lot').close());
+
+$('new-lot-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (pendingCreateId !== null) {
+    return;
+  }
+  const form = readNewLotForm();
+  const errors = validateNewLot(form);
+  showNewLotErrors(errors);
+  if (Object.keys(errors).length > 0) {
+    return;
+  }
+  if (!client.connected) {
+    showCreateFailure('SERVER_UNAVAILABLE');
+    return;
+  }
+  $('nl-note').textContent = '';
+  setCreatePending(send(createLotCommand(form, identity)));
+});
+
+function showCreateFailure(code) {
+  const note = $('nl-note');
+  note.textContent = errorMessage(code);
+  note.className = 'note error';
+}
+
 const client = mqtt.connect(brokerUrl, {
   clientId: `fe-${identity.bidderId}-${Math.random().toString(36).slice(2, 8)}`,
   clean: true,
@@ -86,9 +167,16 @@ client.on('message', (topic, payload) => {
     return;
   }
   if (topic === EVENTS_TOPIC) {
+    const known = msg.lotId in state.lots;
     state = applyEvent(state, msg, Date.now());
+    if (msg.type === 'LOT_OPENED' && !known) {
+      baselines.set(msg.lotId, { at: Date.now(), price: msg.currentPrice });
+      if (selectedId === null) {
+        selectedId = msg.lotId;
+      }
+    }
     render();
-    if (msg.type === 'LOT_UPDATED') {
+    if (msg.type === 'LOT_UPDATED' || (msg.type === 'LOT_OPENED' && !known)) {
       flash(msg.lotId);
     }
     return;
@@ -97,6 +185,23 @@ client.on('message', (topic, payload) => {
 });
 
 function onReply(msg) {
+  const createOutcome = createReplyOutcome(msg, pendingCreateId);
+  if (createOutcome === 'created') {
+    setCreatePending(null);
+    fillNewLotForm(defaultNewLot());
+    $('new-lot').close();
+    toast(`Lot listed: LOT${msg.lotId}`, 'ok');
+    // LOT_OPENED may arrive before or after this reply; rendering skips the lot until it is in the state.
+    selectedId = msg.lotId;
+    lastFilledMin = null;
+    render();
+    return;
+  }
+  if (createOutcome === 'failed') {
+    setCreatePending(null);
+    showCreateFailure(msg.reason ?? msg.code);
+    return;
+  }
   switch (msg.type) {
     case 'SNAPSHOT':
       state = applySnapshot(state, msg, Date.now());
@@ -124,9 +229,11 @@ function onReply(msg) {
   }
 }
 
+/** Publishes a command and returns its requestId. */
 function send(command) {
   const requestId = `${identity.bidderId}-${++requestSeq}`;
   client.publish(commandTopic, JSON.stringify({ ...command, requestId }), { qos: 1 });
+  return requestId;
 }
 
 function placeBid(lotId, amount) {
@@ -172,7 +279,9 @@ function renderMarkets(rebuild = false) {
   if (rebuild || rows.size === 0) {
     body.replaceChildren();
     rows.clear();
-    for (const lotId of state.order) {
+  }
+  for (const lotId of state.order) {
+    if (!rows.has(lotId)) {
       const row = createMarketRow(lotId);
       rows.set(lotId, row);
       body.append(row.root);
@@ -241,6 +350,7 @@ function renderTicker() {
   $('t-bids').textContent = String(lot.bidCount);
   $('t-leader').textContent = lot.bidCount === 0 ? '—' : (isMine(lot) ? 'You' : lot.leaderName);
   $('t-leader').className = isMine(lot) ? 'up' : '';
+  $('t-name').textContent = isOwnLot(lot, identity.bidderId) ? `${lot.name} · Your lot` : lot.name;
   $('t-status').textContent = lot.status === 'OPEN' ? 'OPEN' : 'CLOSED';
   $('t-status').className = `tag ${lot.status === 'OPEN' ? 'open' : 'closed'}`;
 }
@@ -268,6 +378,9 @@ function renderOrder() {
     note.textContent = lot.winnerName
       ? `Closed. Winner: ${lot.winnerName} at ${formatVnd(lot.winningAmount)}`
       : 'Closed with no winner.';
+  } else if (isOwnLot(lot, identity.bidderId)) {
+    note.textContent = 'Your lot. You cannot bid on it.';
+    note.className = 'note mine';
   } else if (isMine(lot)) {
     note.textContent = 'You are the highest bidder.';
     note.className = 'note mine';
@@ -382,6 +495,7 @@ function updateTimers() {
     const lot = state.lots[lotId];
     const left = remainingMs(lot, now, state.clockOffset);
     const open = canBid(lot, now, state.clockOffset);
+    const biddable = open && !isOwnLot(lot, identity.bidderId);
     const row = rows.get(lotId);
     if (row) {
       row.left.textContent = lot.status === 'OPEN' ? `Ends in ${formatRemaining(left)}` : 'Closed';
@@ -390,10 +504,10 @@ function updateTimers() {
     if (lotId === selectedId) {
       $('t-ends').textContent = lot.status === 'OPEN' ? formatRemaining(left) : '--:--';
       $('t-ends').classList.toggle('urgent', open && left <= 10_000);
-      $('o-submit').disabled = !open;
-      $('o-amount').disabled = !open;
+      $('o-submit').disabled = !biddable;
+      $('o-amount').disabled = !biddable;
       for (const chip of document.querySelectorAll('.chip')) {
-        chip.disabled = !open;
+        chip.disabled = !biddable;
       }
     }
   }

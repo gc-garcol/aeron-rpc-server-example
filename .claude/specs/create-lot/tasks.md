@@ -99,6 +99,7 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - GREEN: `frontend/index.html` (nút "New lot", `<dialog id="new-lot">`), `frontend/js/app.js` (submit, `pendingCreateId`, `onReply`, `LOT_OPENED` flash, "Your lot" + disable bid), CSS trong file style hiện có.
   - Kiểm tra thủ công theo test-plan.md trên hệ thống chạy local; ghi kết quả vào evidence.
   - _Requirements: 4.1, 4.3, 4.4, 4.5, 4.6_
+  - Đang chờ: code xong; kiểm tra ở mức MQTT trên stack local (EMQX + server + gateway, `AUCTION_MAX_OPEN_LOTS=5`) đúng: A nhận LOT_CREATED, B nhận LOT_OPENED, B bid được, A bid lot của mình → OWN_LOT, lot sai → INVALID_REQUEST, lot thứ 6 → TOO_MANY_LOTS, snapshot có seller. Chưa kiểm tra DOM (extension Chrome không kết nối): cần người dùng mở 2 tab xác nhận dialog, lỗi field, khoá nút, "Your lot".
 
 - [ ] 10. E2E: tạo lot, broadcast và bid trên toàn hệ thống
   - Tests: TC-5.2

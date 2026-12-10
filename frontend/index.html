@@ -17,6 +17,7 @@
         <span class="nav-sub">Aeron · SBE · EMQX</span>
     </nav>
     <div class="me">
+        <button id="new-lot-open" class="list-lot" type="button">New lot</button>
         <span id="connection" class="conn offline"><i></i><span class="conn-text">Connecting…</span></span>
         <span class="user"><span id="avatar" class="avatar"></span><strong id="my-name"></strong></span>
         <button id="change-name" class="ghost" type="button">Change name</button>
@@ -104,6 +105,39 @@
         <ol id="feed" class="feed"></ol>
     </section>
 </main>
+
+<dialog id="new-lot" class="dialog" aria-labelledby="new-lot-title">
+    <form id="new-lot-form" class="order-form" novalidate>
+        <div class="dialog-head">
+            <h2 id="new-lot-title">List a new lot</h2>
+            <button id="new-lot-close" class="ghost" type="button" aria-label="Close">✕</button>
+        </div>
+        <label class="field text">
+            <span class="field-label">Name</span>
+            <input id="nl-name" name="name" type="text" maxlength="200" autocomplete="off" required>
+        </label>
+        <p class="field-error" data-for="name"></p>
+        <label class="field">
+            <span class="field-label">Starting price</span>
+            <input id="nl-start" name="startingPrice" type="number" inputmode="numeric" min="1" step="1" required>
+            <span class="field-unit">VND</span>
+        </label>
+        <p class="field-error" data-for="startingPrice"></p>
+        <label class="field">
+            <span class="field-label">Bid step</span>
+            <input id="nl-step" name="minIncrement" type="number" inputmode="numeric" min="1" step="1" required>
+            <span class="field-unit">VND</span>
+        </label>
+        <p class="field-error" data-for="minIncrement"></p>
+        <label class="field">
+            <span class="field-label">Duration</span>
+            <select id="nl-duration" name="durationSeconds"></select>
+        </label>
+        <p class="field-error" data-for="durationSeconds"></p>
+        <button id="nl-submit" class="buy" type="submit">List lot</button>
+        <p id="nl-note" class="note"></p>
+    </form>
+</dialog>
 
 <div id="toasts" class="toasts" aria-live="assertive"></div>
 
