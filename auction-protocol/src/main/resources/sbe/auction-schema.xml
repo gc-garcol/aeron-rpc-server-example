@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  Live auction protocol between auction-gateway and auction-server (Aeron UDP).
+  Rules: fixed fields first, then groups, then var data; read var data in declaration order.
+-->
+<sbe:messageSchema xmlns:sbe="http://fixprotocol.io/2016/sbe"
+                   xmlns:xi="http://www.w3.org/2001/XInclude"
+                   package="com.example.auction.protocol.sbe"
+                   id="1"
+                   version="0"
+                   semanticVersion="0.1"
+                   description="Live auction RPC messages"
+                   byteOrder="littleEndian">
+    <types>
+        <composite name="messageHeader" description="Message identifiers and length of message root">
+            <type name="blockLength" primitiveType="uint16"/>
+            <type name="templateId" primitiveType="uint16"/>
+            <type name="schemaId" primitiveType="uint16"/>
+            <type name="version" primitiveType="uint16"/>
+        </composite>
+        <composite name="groupSizeEncoding" description="Repeating group dimensions">
+            <type name="blockLength" primitiveType="uint16"/>
+            <type name="numInGroup" primitiveType="uint16"/>
+        </composite>
+        <composite name="varStringEncoding" description="UTF-8 variable length string">
+            <type name="length" primitiveType="uint32" maxValue="1073741824"/>
+            <type name="varData" primitiveType="uint8" length="0" characterEncoding="UTF-8"/>
+        </composite>
+        <enum name="LotStatus" encodingType="uint8">
+            <validValue name="OPEN">0</validValue>
+            <validValue name="CLOSED">1</validValue>
+        </enum>
+        <enum name="RejectReason" encodingType="uint8">
+            <validValue name="INVALID_AMOUNT">1</validValue>
+            <validValue name="UNKNOWN_LOT">2</validValue>
+            <validValue name="LOT_CLOSED">3</validValue>
+            <validValue name="ALREADY_LEADING">4</validValue>
+            <validValue name="BID_TOO_LOW">5</validValue>
+        </enum>
+        <enum name="BooleanType" encodingType="uint8">
+            <validValue name="F">0</validValue>
+            <validValue name="T">1</validValue>
+        </enum>
+    </types>
+
+    <sbe:message name="ConnectRequest" id="1" description="Gateway asks the server to open a return channel">
+        <field name="returnConnectStream" id="1" type="int32"/>
+        <data name="returnConnectUri" id="2" type="varStringEncoding"/>
+    </sbe:message>
+
+    <sbe:message name="PlaceBidRequest" id="2" description="Bid on a lot (amount in smallest currency unit)">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="lotId" id="2" type="int32"/>
+        <field name="amount" id="3" type="int64"/>
+        <data name="bidderId" id="4" type="varStringEncoding"/>
+        <data name="bidderName" id="5" type="varStringEncoding"/>
+    </sbe:message>
+
+    <sbe:message name="BidAccepted" id="3" description="Response: bid accepted">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="lotId" id="2" type="int32"/>
+        <field name="amount" id="3" type="int64"/>
+        <field name="endsAtMs" id="4" type="int64"/>
+    </sbe:message>
+
+    <sbe:message name="BidRejected" id="4" description="Response: bid rejected">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="lotId" id="2" type="int32"/>
+        <field name="reason" id="3" type="RejectReason"/>
+        <field name="minNextBid" id="4" type="int64"/>
+    </sbe:message>
+
+    <sbe:message name="SnapshotRequest" id="5" description="Ask for the state of every lot">
+        <field name="correlationId" id="1" type="int64"/>
+    </sbe:message>
+
+    <sbe:message name="LotSnapshot" id="6" description="Response: state of every lot">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="serverTimeMs" id="2" type="int64"/>
+        <group name="lots" id="3" dimensionType="groupSizeEncoding">
+            <field name="lotId" id="4" type="int32"/>
+            <field name="startingPrice" id="5" type="int64"/>
+            <field name="currentPrice" id="6" type="int64"/>
+            <field name="minIncrement" id="7" type="int64"/>
+            <field name="endsAtMs" id="8" type="int64"/>
+            <field name="status" id="9" type="LotStatus"/>
+            <field name="bidCount" id="10" type="int32"/>
+            <data name="name" id="11" type="varStringEncoding"/>
+            <data name="leaderId" id="12" type="varStringEncoding"/>
+            <data name="leaderName" id="13" type="varStringEncoding"/>
+        </group>
+    </sbe:message>
+
+    <sbe:message name="LotUpdated" id="7" description="Event: a bid was accepted on a lot">
+        <field name="lotId" id="1" type="int32"/>
+        <field name="currentPrice" id="2" type="int64"/>
+        <field name="minNextBid" id="3" type="int64"/>
+        <field name="endsAtMs" id="4" type="int64"/>
+        <field name="bidCount" id="5" type="int32"/>
+        <field name="extended" id="6" type="BooleanType"/>
+        <data name="leaderId" id="7" type="varStringEncoding"/>
+        <data name="leaderName" id="8" type="varStringEncoding"/>
+    </sbe:message>
+
+    <sbe:message name="LotClosed" id="8" description="Event: a lot closed (empty winnerId = no winner)">
+        <field name="lotId" id="1" type="int32"/>
+        <field name="winningAmount" id="2" type="int64"/>
+        <data name="winnerId" id="3" type="varStringEncoding"/>
+        <data name="winnerName" id="4" type="varStringEncoding"/>
+    </sbe:message>
+</sbe:messageSchema>
