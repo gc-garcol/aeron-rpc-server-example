@@ -12,7 +12,7 @@
   - Test cần Docker dùng `@Testcontainers(disabledWithoutDocker = true)`.
 - **Focused test command:**
   - Unit: `./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false`
-  - IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>#<method>`
+  - IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=<Class>#<method>`
   - FE: `node --test 'frontend/test/**/*.test.mjs'`
 - **Full suite command:** `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'`
 - **Baseline (task 0, 2026-12-10):** `./mvnw verify` BUILD SUCCESS, 0 test (4 module rỗng); `node --test` 0 test, exit 0. Lưu ý: `node --test frontend/test/` sẽ fail khi thư mục chưa có file, nên dùng glob có dấu nháy.

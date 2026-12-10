@@ -44,7 +44,7 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <finalName>auction-server</finalName>
+                            <outputFile>${project.build.directory}/auction-server.jar</outputFile>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <filters>
                                 <filter>

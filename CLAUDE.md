@@ -45,7 +45,7 @@ Conventions decided in the design:
 # single unit test
 ./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false
 # single integration test
-./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>
+./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=<Class>
 
 docker compose up -d                                # EMQX: 1883 TCP, 8083 WS, 18083 dashboard
 java <flags above> -jar auction-server/target/auction-server.jar

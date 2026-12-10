@@ -2,7 +2,7 @@
 
 Focused test:
 - Unit: `./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false`
-- IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>`
+- IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=<Class>`
 - FE: `node --test 'frontend/test/**/*.test.mjs'`
 
 Full suite: `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'`
@@ -120,7 +120,7 @@ Definition of done for every task:
   - _Requirements: 3.4, 3.5, 3.7, 5.2–5.8_
   - Done: 13 unit + 50 property (TC-P5) failed (skeleton publishes nothing); TC-5.24 passed against the skeleton since it only asserts silence → all pass. Found a gap: an invalid bidderId would get a reply on an invalid topic → added TC-5.27 (RED: published an ERROR) → fixed by dropping with a log. Full suite 389 tests green
 
-- [ ] 11. Gateway agent and Aeron RPC over real UDP
+- [x] 11. Gateway agent and Aeron RPC over real UDP
   - Tests: TC-1.8, TC-1.9, TC-3.1, TC-3.3, TC-3.5, TC-3.10, TC-3.13
   - RED:
     - `auction-gateway/src/test/java/.../GatewayConfigTest.java`. Expected failure: the skeleton returns default zero values.
@@ -128,11 +128,11 @@ Definition of done for every task:
   - GREEN:
     - `GatewayConfig`.
     - `GatewayAgent`: connection state machine; `ManyToOneConcurrentArrayQueue`; detects disconnects and reconnects.
-    - `GatewayRuntime`, `GatewayMain`.
-    - Shade builds `auction-gateway.jar`.
+    - `GatewayRuntime` (`GatewayMain` + shaded jar moved to task 12, since they need `PahoMqttPort`).
     - Fix `ServerAgent` if the IT exposes reconnect problems, for example the server needing to replace its publication when a new `ConnectRequest` arrives.
   - REFACTOR: check that nothing in `doWork` blocks (no `while` loops waiting on a connection).
   - _Requirements: 1.4, 1.5, 3.1, 3.3, 3.4, 3.6, 3.7_
+  - Done: TC-1.8, 1.9 failed (skeleton) → pass. Process deviation: GatewayAgent was written before AeronRpcIT, so RED for TC-3.1/3.3/3.5/3.10/3.13 was not seen first; made up for it by mutation: never-READY agent → 5/5 IT fail, no disconnect detection → TC-3.13 fails. Also fixed: shade replaced the server's main artifact (duplicate classes on the e2e classpath) → outputFile; focused IT command needs -Dfailsafe.failIfNoSpecifiedTests=false. Full suite 396 tests green (5 IT)
 
 - [ ] 12. EMQX bridge using Paho, plus docker-compose
   - Tests: TC-5.1, TC-5.2, TC-5.25
