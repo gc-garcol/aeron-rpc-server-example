@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-No source code yet. The project is defined by the spec in `.claude/specs/live-auction-rpc/` (`requirements.md`, `design.md`, `test-plan.md`, `tasks.md`, written in Vietnamese). Implementation follows `tasks.md` one task at a time through the `spec` skill (test first: RED → GREEN → REFACTOR, full suite green before the next task). Read the spec before changing anything, and update this file once the code exists.
+Implemented from the spec in `.claude/specs/live-auction-rpc/` (`requirements.md`, `design.md`, `test-plan.md`, `tasks.md`, in Vietnamese); every task is done. New features follow the same `spec` skill flow (test first). Each task gets its own short commit with no co-author line. README.md has the run instructions.
 
 `.gitignore` ignores `.claude/`, so spec files have to be committed with `git add -f .claude/specs/...`.
 
@@ -37,7 +37,7 @@ Conventions decided in the design:
 - Agrona/Aeron need these JVM flags (already in the Surefire/Failsafe argLine and `.mvn/jvm.config`; pass them yourself when running jars):
   `--add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED`
 
-## Commands (as planned in the spec)
+## Commands
 
 ```bash
 ./mvnw verify && node --test 'frontend/test/**/*.test.mjs'        # full suite (unit *Test via Surefire, *IT via Failsafe)
@@ -47,9 +47,16 @@ Conventions decided in the design:
 # single integration test
 ./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=<Class>
 
+export JDK_JAVA_OPTIONS="<flags above>"          # zsh does not word-split $VARS, so pass the flags this way
 docker compose up -d                                # EMQX: 1883 TCP, 8083 WS, 18083 dashboard
-java <flags above> -jar auction-server/target/auction-server.jar
-java <flags above> -jar auction-gateway/target/auction-gateway.jar   # then open http://localhost:8080
+java -jar auction-server/target/auction-server.jar
+java -jar auction-gateway/target/auction-gateway.jar   # then open http://localhost:8080
 ```
+
+Gotchas:
+- Agents must never block in `doWork` (the cookbook's `while (!isConnected())` loops were deliberately removed).
+- The shade plugin uses `outputFile`, so the main artifact stays thin; otherwise `auction-e2e` gets duplicate classes.
+- `HttpClient` against the EMQX REST API needs HTTP/1.1 (h2c upgrade → EOF).
+- Background processes started from a non-interactive shell ignore SIGINT; use SIGTERM to stop them.
 
 Configuration comes from env vars `AUCTION_*` (system property `auction.*` takes precedence). The full table is in `design.md`.

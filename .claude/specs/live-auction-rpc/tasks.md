@@ -168,7 +168,7 @@ Definition of done for every task:
   - _Requirements: 7.2, 6.1–6.5, 6.7, 6.8, 5.3, 5.5_
   - Done: TC-7.1–7.3 passed immediately (everything was already wired = behavior already exists); test confirmed by mutation: removing the auction/events broadcast → TC-7.1 fails (ConditionTimeout). Full UI done (index.html, style.css, app.js with MQTT.js 5.17.0 over CDN). Full suite 408 JVM tests + 12 node tests green
 
-- [ ] 16. Final verification
+- [x] 16. Final verification
   - From a clean state: `./mvnw clean verify && node --test 'frontend/test/**/*.test.mjs'` all pass, 0 skipped (TC-1.1).
   - TC-1.2: `./mvnw -pl auction-server dependency:tree` and `-pl auction-gateway` do not contain each other.
   - TC-1.3: generated codecs exist only in `target/generated-sources/sbe`.
@@ -178,3 +178,4 @@ Definition of done for every task:
   - Review 4.12: `AuctionBook` is only called from the agent thread.
   - Each TC in test-plan.md maps to a passing test or a recorded check.
   - Write `README.md` (how to run: compose → server → gateway → open `http://localhost:8080`).
+  - Done: clean verify: 408 JVM tests (Surefire + 11 IT) + 12 node tests, 0 skipped. TC-1.2: the server/gateway dependency trees only contain auction-protocol. TC-1.3: codecs only in target/generated-sources/sbe. TC-1.4: both jars start (gateway READY, MQTT subscribed, GET / 200); server stops cleanly on SIGTERM (checked in task 6); the gateway jar was left running for the user. 7.1: docker compose up, 1883/8083 open. 4.12 review OK. Manual 6.x: Chrome extension not connected, so it was replaced by an MQTT-over-WebSocket smoke test against the real stack: snapshot on join, broadcast to the other tab in 26 ms, rejection visible only to the sender, anti-sniping extended=true, lot closed (server log). DOM rendering, the 'Mất kết nối' (disconnected) badge and resubscribe in the browser have NOT been checked by eye. README.md added
