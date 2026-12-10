@@ -40,6 +40,11 @@ final class Lot
         return bidCount > 0 && leaderId.equals(bidderId);
     }
 
+    boolean isSoldBy(final String bidderId)
+    {
+        return !spec.sellerId().isEmpty() && spec.sellerId().equals(bidderId);
+    }
+
     long minNextBid()
     {
         return bidCount == 0 ? spec.startingPrice() : currentPrice + spec.minIncrement();

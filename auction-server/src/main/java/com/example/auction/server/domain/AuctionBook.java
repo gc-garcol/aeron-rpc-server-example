@@ -37,7 +37,7 @@ public final class AuctionBook
     }
 
     /**
-     * Checks, in order: INVALID_AMOUNT, UNKNOWN_LOT, LOT_CLOSED, ALREADY_LEADING, BID_TOO_LOW.
+     * Checks, in order: INVALID_AMOUNT, UNKNOWN_LOT, LOT_CLOSED, OWN_LOT, ALREADY_LEADING, BID_TOO_LOW.
      */
     public BidOutcome placeBid(
         final int lotId, final String bidderId, final String bidderName, final long amount, final long nowMs)
@@ -56,6 +56,10 @@ public final class AuctionBook
         if (!lot.isOpenAt(nowMs))
         {
             return new BidOutcome.Rejected(lotId, RejectReason.LOT_CLOSED, minNextBid);
+        }
+        if (lot.isSoldBy(bidderId))
+        {
+            return new BidOutcome.Rejected(lotId, RejectReason.OWN_LOT, minNextBid);
         }
         if (lot.isLedBy(bidderId))
         {

@@ -42,11 +42,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 2.2, 2.4, 2.5_
   - Done: TC-2.4, 2.5, 2.7, 2.8, TC-P2, TC-P3 fail trên assertion (createLot chấp nhận mọi thứ) → pass; TC-2.6 pass ngay (input hợp lệ đã được nhận từ 2.1, giữ biên); `nextLotId` là long để không tràn; full suite Java 492, FE 17 pass, 0 skipped
 
-- [ ] 3. Server: luật đấu giá trên lot mới và `OWN_LOT`
+- [x] 3. Server: luật đấu giá trên lot mới và `OWN_LOT`
   - Tests: TC-2.9, TC-2.10, TC-2.11, TC-2.12, TC-P4, TC-P5
   - RED: `AuctionBookTest`, `AuctionBookPropertyTest`. Lỗi mong đợi: TC-2.10 và TC-P4 fail vì seller được chấp nhận bid (lot có leader = seller); `RejectReason.OWN_LOT` của domain chưa có (compile). TC-2.9, TC-2.11, TC-2.12, TC-P5 có thể pass ngay vì `Lot` dùng chung: ghi rõ điều đó trong evidence, chúng giữ hành vi không bị phá.
   - GREEN: `RejectReason.OWN_LOT`; `Lot#isSoldBy`; kiểm tra trong `placeBid` sau `LOT_CLOSED`.
   - _Requirements: 2.6, 2.7_
+  - Done: TC-2.10, TC-P4 fail (seller được nhận bid / dẫn đầu lot của mình) → pass; TC-2.9, 2.11, 2.12, TC-P5 pass ngay nhờ `Lot` dùng chung (giữ hành vi); full suite Java 536, FE 17 pass, 0 skipped
 
 - [ ] 4. Server: cấu hình `maxOpenLots`
   - Tests: TC-5.3, TC-5.4

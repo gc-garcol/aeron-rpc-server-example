@@ -400,4 +400,69 @@ class AuctionBookTest
             limited.createLot("Bốn", START, INCREMENT, DURATION, "s1", "An", 200_000L);
         assertThat(afterClose).isInstanceOf(CreateOutcome.Created.class);
     }
+
+    @Test
+    void createdLotFollowsBiddingRulesAndClosesOnce()
+    {
+        final long now = 1_000L;
+        final int lotId = ((CreateOutcome.Created)book.createLot(
+            "Bình gốm", 200_000L, 20_000L, 60_000L, "s1", "Ánh", now)).lot().lotId();
+
+        final BidOutcome first = book.placeBid(lotId, "bid-A", "An", 200_000L, 2_000L);
+        final BidOutcome low = book.placeBid(lotId, "bid-B", "Bình", 219_999L, 3_000L);
+        final BidOutcome sniped = book.placeBid(lotId, "bid-B", "Bình", 220_000L, 55_000L);
+
+        assertThat(first).isInstanceOf(BidOutcome.Accepted.class);
+        assertThat(low).isEqualTo(new BidOutcome.Rejected(lotId, RejectReason.BID_TOO_LOW, 220_000L));
+        final BidOutcome.Accepted extended = (BidOutcome.Accepted)sniped;
+        assertThat(extended.extended()).isTrue();
+        assertThat(extended.lot().endsAtMs()).isEqualTo(65_000L);
+
+        assertThat(book.closeExpired(64_999L)).extracting(LotView::lotId).doesNotContain(lotId);
+        assertThat(book.closeExpired(65_000L)).filteredOn(lot -> lot.lotId() == lotId).singleElement()
+            .satisfies(lot -> {
+                assertThat(lot.status()).isEqualTo(LotStatus.CLOSED);
+                assertThat(lot.leaderId()).isEqualTo("bid-B");
+                assertThat(lot.currentPrice()).isEqualTo(220_000L);
+            });
+        assertThat(book.closeExpired(DURATION)).extracting(LotView::lotId).doesNotContain(lotId);
+    }
+
+    @Test
+    void sellerCannotBidOnOwnLot()
+    {
+        final int lotId = ((CreateOutcome.Created)book.createLot(
+            "Bình gốm", 200_000L, 20_000L, 60_000L, "s1", "Ánh", 1_000L)).lot().lotId();
+        final List<LotView> before = book.snapshot();
+
+        final BidOutcome outcome = book.placeBid(lotId, "s1", "Ánh", 500_000L, 2_000L);
+
+        assertThat(outcome).isEqualTo(new BidOutcome.Rejected(lotId, RejectReason.OWN_LOT, 200_000L));
+        assertThat(book.snapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void sellerCanBidOnOtherLotsAndOthersOnSellersLot()
+    {
+        final int lotId = ((CreateOutcome.Created)book.createLot(
+            "Bình gốm", 200_000L, 20_000L, 60_000L, "s1", "Ánh", 1_000L)).lot().lotId();
+
+        final BidOutcome sellerOnConfigured = book.placeBid(1, "s1", "Ánh", START, 2_000L);
+        final BidOutcome otherOnSellers = book.placeBid(lotId, "s2", "Bảo", 200_000L, 2_000L);
+
+        assertThat(sellerOnConfigured).isInstanceOf(BidOutcome.Accepted.class);
+        assertThat(otherOnSellers).isInstanceOf(BidOutcome.Accepted.class);
+    }
+
+    @Test
+    void closedCheckComesBeforeOwnLot()
+    {
+        final int lotId = ((CreateOutcome.Created)book.createLot(
+            "Bình gốm", 200_000L, 20_000L, 10_000L, "s1", "Ánh", 1_000L)).lot().lotId();
+        book.closeExpired(11_000L);
+
+        final BidOutcome outcome = book.placeBid(lotId, "s1", "Ánh", 200_000L, 12_000L);
+
+        assertThat(((BidOutcome.Rejected)outcome).reason()).isEqualTo(RejectReason.LOT_CLOSED);
+    }
 }

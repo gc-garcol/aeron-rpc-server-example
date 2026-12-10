@@ -232,6 +232,72 @@ class AuctionBookPropertyTest
         }
     }
 
+    @ParameterizedTest
+    @MethodSource("createSeeds")
+    void sellerNeverLeadsOwnLot(final long seed)
+    {
+        final Random random = new Random(seed);
+        final AuctionBook book = new AuctionBook(SPECS, 0L, WINDOW);
+        long now = 0;
+
+        for (int i = 0; i < 300; i++)
+        {
+            now += random.nextInt(1_000);
+            if (random.nextInt(4) == 0)
+            {
+                randomCreate(random, book, now);
+            }
+            randomBid(random, book, now);
+            if (random.nextInt(4) == 0)
+            {
+                book.closeExpired(now);
+            }
+            for (final LotView lot : book.snapshot())
+            {
+                if (lot.hasSeller() && lot.hasLeader())
+                {
+                    assertThat(lot.leaderId()).isNotEqualTo(lot.sellerId());
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("createSeeds")
+    void everyLotIncludingCreatedClosesExactlyOnce(final long seed)
+    {
+        final Random random = new Random(seed);
+        final AuctionBook book = new AuctionBook(SPECS, 0L, WINDOW);
+        final Map<Integer, Integer> closeCount = new HashMap<>();
+        long now = 0;
+
+        while (now < 200_000L)
+        {
+            now += random.nextInt(2_000);
+            if (random.nextInt(5) == 0)
+            {
+                randomCreate(random, book, now);
+            }
+            randomBid(random, book, now);
+            closeAndCount(book, now, closeCount);
+        }
+        final long end = book.snapshot().stream().mapToLong(LotView::endsAtMs).max().orElseThrow();
+        closeAndCount(book, end, closeCount);
+        closeAndCount(book, end + 1, closeCount);
+
+        assertThat(closeCount).hasSize(book.snapshot().size()).hasSizeGreaterThan(SPECS.size());
+        assertThat(closeCount.values()).containsOnly(1);
+    }
+
+    private static void closeAndCount(final AuctionBook book, final long now, final Map<Integer, Integer> closeCount)
+    {
+        for (final LotView closed : book.closeExpired(now))
+        {
+            assertThat(now).isGreaterThanOrEqualTo(closed.endsAtMs());
+            closeCount.merge(closed.lotId(), 1, Integer::sum);
+        }
+    }
+
     static LongStream createSeeds()
     {
         return LongStream.range(0, 20);

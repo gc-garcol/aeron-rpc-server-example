@@ -6,5 +6,6 @@ public enum RejectReason
     UNKNOWN_LOT,
     LOT_CLOSED,
     ALREADY_LEADING,
-    BID_TOO_LOW
+    BID_TOO_LOW,
+    OWN_LOT
 }
