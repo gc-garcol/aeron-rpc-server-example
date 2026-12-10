@@ -55,6 +55,18 @@ java -jar auction-gateway/target/auction-gateway.jar    # terminal 2
 
 Open `http://localhost:8080` in two tabs. Use two different origins (for example `localhost` and `127.0.0.1`) or a private window, so the tabs get different names. Ctrl+C stops each process cleanly.
 
+### On Kubernetes (Docker Desktop / kind)
+
+The Helm chart `deploy/helm/live-auction` installs the server, the gateway and EMQX (official EMQX chart) into the `live-auction` namespace:
+
+```bash
+./scripts/k8s/up.sh        # build jars + images, load them into the nodes, helm install, helm test
+./scripts/k8s/forward.sh   # http://localhost:8080 (UI), 8083 (MQTT/WS), 18083 (EMQX dashboard)
+./scripts/k8s/down.sh      # uninstall
+```
+
+Stop the local `docker compose` EMQX and jars first, since they use the same local ports. Details, chart values and troubleshooting: [docs/kubernetes.md](docs/kubernetes.md).
+
 ## Configuration
 
 Set environment variables; a system property `-Dauction.x.y` overrides `AUCTION_X_Y`.
