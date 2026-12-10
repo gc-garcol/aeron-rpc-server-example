@@ -222,6 +222,8 @@ The Helm chart `deploy/helm/live-auction` installs the server, the gateway and E
 ./scripts/k8s/up.sh        # build jars + images, load them into the nodes, helm install, helm test
 ./scripts/k8s/forward.sh   # http://localhost:8080 (UI), 8083 (MQTT/WS), 18083 (EMQX dashboard)
 ./scripts/k8s/down.sh      # uninstall
+
+EXPOSE=1 ./scripts/k8s/up.sh   # LoadBalancer Services instead: reachable on LAN/Tailscale IPs, no forward.sh
 ```
 
 Stop the local `docker compose` EMQX and jars first, since they use the same local ports. Details, chart values and troubleshooting: [docs/kubernetes.md](docs/kubernetes.md).

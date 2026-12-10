@@ -58,6 +58,7 @@ Kubernetes (Docker Desktop, kind provisioner; chart `deploy/helm/live-auction`, 
 ./scripts/k8s/up.sh       # mvn package, docker build, load images into nodes, helm upgrade --install, helm test
 ./scripts/k8s/forward.sh  # port-forward 8080 / 8083 / 18083
 ./scripts/k8s/down.sh
+EXPOSE=1 ./scripts/k8s/up.sh   # gateway + EMQX as LoadBalancer: Docker Desktop publishes them on all host IPs (LAN/Tailscale), no port-forward
 ```
 
 Gotchas:
@@ -67,6 +68,7 @@ Gotchas:
 - Background processes started from a non-interactive shell ignore SIGINT; use SIGTERM to stop them.
 - Docker Desktop's kind nodes do not see local images and are hidden from `docker ps`, but `docker exec <node> ctr -n k8s.io images import -` works. Save with `--platform linux/<node arch>`, otherwise multi-arch images fail with "content digest not found".
 - In k8s, Aeron log buffers live in the pod's 64 MiB `/dev/shm`, so the chart appends `term-length=1m` to the channels. The gateway advertises its pod IP as the return channel; it reaches the server through a ClusterIP Service.
+- `kubectl port-forward` binds only to localhost, so Tailscale/LAN clients need `EXPOSE=1` (LoadBalancer Services).
 - `helm test` (GET_SNAPSHOT over mosquitto) is the end-to-end check in the cluster: only a working Aeron link yields `SNAPSHOT`.
 
 Configuration comes from env vars `AUCTION_*` (system property `auction.*` takes precedence). The full table is in `design.md`.

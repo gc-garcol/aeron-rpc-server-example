@@ -4,6 +4,15 @@ Live auction is deployed in namespace {{ .Release.Namespace }}.
   Gateway      : {{ include "live-auction.gateway.name" . }} (HTTP {{ .Values.gateway.service.port }})
   MQTT broker  : {{ include "live-auction.mqttUrl" . }}
 
+{{ if eq .Values.gateway.service.type "LoadBalancer" -}}
+The gateway Service is a LoadBalancer: open http://localhost:{{ .Values.gateway.service.port }}
+(on Docker Desktop also http://<LAN or Tailscale IP>:{{ .Values.gateway.service.port }}).
+{{- if eq (toString .Values.emqx.service.type) "LoadBalancer" }}
+EMQX is exposed too: WebSocket on 8083 (used by the FE), dashboard on 18083.
+{{- else }}
+The FE talks to EMQX over WebSocket on port 8083: expose it too (emqx.service.type=LoadBalancer).
+{{- end }}
+{{- else -}}
 Open the UI from your machine (the FE talks to EMQX over WebSocket on port 8083):
 
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "live-auction.gateway.name" . }} 8080:{{ .Values.gateway.service.port }} &
@@ -12,6 +21,10 @@ Open the UI from your machine (the FE talks to EMQX over WebSocket on port 8083)
 {{- end }}
   open http://localhost:8080
 
-or simply run scripts/k8s/forward.sh. Check the whole path with:
+or simply run scripts/k8s/forward.sh. To skip port-forwarding (and reach it over LAN/Tailscale),
+reinstall with EXPOSE=1 scripts/k8s/up.sh.
+{{- end }}
+
+Check the whole path with:
 
   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

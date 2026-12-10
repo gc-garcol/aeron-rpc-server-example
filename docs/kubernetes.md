@@ -35,6 +35,16 @@ LOCAL_HTTP_PORT=9080 LOCAL_WS_PORT=9083 LOCAL_DASHBOARD_PORT=19083 ./scripts/k8s
 # prints http://localhost:9080/?broker=ws://localhost:9083/mqtt
 ```
 
+### Without port-forward (LAN / Tailscale)
+
+`kubectl port-forward` only listens on `127.0.0.1`, so other machines cannot reach it. Install with `EXPOSE=1` instead:
+
+```bash
+EXPOSE=1 ./scripts/k8s/up.sh   # same as --set gateway.service.type=LoadBalancer --set emqx.service.type=LoadBalancer
+```
+
+Docker Desktop (both provisioners) publishes LoadBalancer Services on every host interface, so `http://localhost:8080` and `http://<LAN or Tailscale IP>:8080` both work, with EMQX on 8083 (WS) and 18083 (dashboard). The FE picks the broker from the page host, so no `?broker=` is needed. Stop `forward.sh` first, because it holds the same ports. This also publishes EMQX 1883/8883/8084 and the dashboard (default `admin` / `public`) to anyone who can reach the machine. To go back to port-forward, run `up.sh` again without `EXPOSE`.
+
 ## What `up.sh` does
 
 1. `./mvnw -DskipTests package` builds `auction-server.jar` and `auction-gateway.jar` (`SKIP_BUILD=1` skips this).
@@ -48,7 +58,7 @@ LOCAL_HTTP_PORT=9080 LOCAL_WS_PORT=9083 LOCAL_DASHBOARD_PORT=19083 ./scripts/k8s
 4. `helm dependency build`, then `helm upgrade --install live-auction ... --namespace live-auction --create-namespace --wait`. Any extra arguments are passed to Helm, e.g. `./scripts/k8s/up.sh --set server.antiSnipingMs=5000`.
 5. `helm test live-auction`: a mosquitto pod publishes `GET_SNAPSHOT` to `auction/cmd/<id>` and expects a `SNAPSHOT` on `auction/reply/<id>`. A `SNAPSHOT` only comes back when MQTT → gateway → Aeron → server → gateway → MQTT all work; when the Aeron link is down the gateway answers `ERROR SERVER_UNAVAILABLE` instead (`SKIP_TEST=1` skips this step).
 
-Script settings (environment variables): `RELEASE` (default `live-auction`), `NAMESPACE` (`live-auction`), `KUBE_CONTEXT` (current context), `IMAGE_TAG`, `SKIP_BUILD`, `SKIP_TEST`, `PRELOAD_IMAGES`, `LOCAL_HTTP_PORT`, `LOCAL_WS_PORT`, `LOCAL_DASHBOARD_PORT`.
+Script settings (environment variables): `RELEASE` (default `live-auction`), `NAMESPACE` (`live-auction`), `KUBE_CONTEXT` (current context), `IMAGE_TAG`, `SKIP_BUILD`, `SKIP_TEST`, `EXPOSE`, `PRELOAD_IMAGES`, `LOCAL_HTTP_PORT`, `LOCAL_WS_PORT`, `LOCAL_DASHBOARD_PORT`.
 
 ## Using Helm directly
 
@@ -98,4 +108,5 @@ helm test live-auction -n live-auction --logs
 | `ctr: content digest ... not found` | A multi-arch image saved for the wrong platform; `up.sh` saves only the node's architecture. |
 | `forward.sh` says a port is in use | Something local already listens on 8080/8083/18083 (`docker compose` EMQX, a local gateway): stop it or set `LOCAL_*_PORT`. |
 | FE shows "Disconnected" | The 8083 forward is not running, or the page was opened with a different port without `?broker=`. |
+| `http://<Tailscale/LAN IP>:8080` does not answer | `forward.sh` binds only to localhost: use `EXPOSE=1 ./scripts/k8s/up.sh`. |
 | `helm test` gets `SERVER_UNAVAILABLE` | The gateway has not finished the Aeron handshake: check that the server pod is running, and the gateway log. |

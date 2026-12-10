@@ -3,6 +3,8 @@
 # (auction-server, auction-gateway and EMQX) and runs `helm test`.
 #   SKIP_BUILD=1  reuse the jars already in */target
 #   SKIP_TEST=1   do not run helm test
+#   EXPOSE=1      make the gateway and EMQX Services LoadBalancer, so Docker Desktop publishes
+#                 8080 / 8083 / 18083 on every host interface (LAN, Tailscale) and no port-forward is needed
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require docker kubectl helm
 
@@ -34,10 +36,16 @@ log "fetching chart dependencies (EMQX)"
 helm repo add --force-update emqx https://repos.emqx.io/charts >/dev/null
 hc dependency build "$CHART" >/dev/null
 
+expose_args=()
+if [[ "${EXPOSE:-0}" == 1 ]]; then
+  expose_args=(--set gateway.service.type=LoadBalancer --set emqx.service.type=LoadBalancer)
+fi
+
 log "installing release $RELEASE"
 hc upgrade --install "$RELEASE" "$CHART" \
   --namespace "$NAMESPACE" --create-namespace \
   --set imageTag="$TAG" \
+  ${expose_args[@]+"${expose_args[@]}"} \
   --wait --timeout 5m \
   "$@" >/dev/null
 
@@ -53,4 +61,8 @@ if [[ "${SKIP_TEST:-0}" != 1 ]]; then
   done
 fi
 
-log "done. Run scripts/k8s/forward.sh, then open http://localhost:$LOCAL_HTTP_PORT"
+if [[ "${EXPOSE:-0}" == 1 ]]; then
+  log "done. Open http://localhost:8080 (or http://<this machine's LAN/Tailscale IP>:8080); EMQX dashboard on :18083"
+else
+  log "done. Run scripts/k8s/forward.sh, then open http://localhost:$LOCAL_HTTP_PORT"
+fi
