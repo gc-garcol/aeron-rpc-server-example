@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createState, applySnapshot, applyEvent, suggestedBid, remainingMs, canBid,
   errorMessage, formatVnd, loadOrCreateIdentity, FEED_LIMIT,
+  priceChange, formatPct, lotTrades,
 } from '../js/auction-state.js';
 
 const lot = (over = {}) => ({
@@ -146,3 +147,35 @@ function memoryStorage() {
   const data = new Map();
   return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)) };
 }
+
+test('priceChange compares current price with starting price', () => {
+  assert.deepEqual(priceChange(lot()), { abs: 0, pct: 0 });
+  assert.deepEqual(priceChange(lot({ currentPrice: 1050000, bidCount: 1 })), { abs: 50000, pct: 5 });
+});
+
+test('formatPct always shows a sign and two decimals', () => {
+  assert.equal(formatPct(5), '+5.00%');
+  assert.equal(formatPct(0), '0.00%');
+  assert.equal(formatPct(12.345), '+12.35%');
+});
+
+test('bid feed entries carry amount and bidder for the trade list', () => {
+  const state = applyEvent(applySnapshot(createState(), snapshot(), 10000), updated(), 12000);
+
+  assert.equal(state.feed[0].amount, 1050000);
+  assert.equal(state.feed[0].bidderId, 'bid-B');
+  assert.equal(state.feed[0].bidderName, 'Ben');
+  assert.equal(state.feed[0].extended, true);
+});
+
+test('lotTrades returns only bids on that lot, newest first', () => {
+  let state = applySnapshot(createState(), snapshot(), 10000);
+  state = applyEvent(state, updated({ currentPrice: 1050000 }), 11000);
+  state = applyEvent(state, updated({ lotId: 2, currentPrice: 600000 }), 12000);
+  state = applyEvent(state, updated({ currentPrice: 1100000 }), 13000);
+  state = applyEvent(state, { type: 'LOT_CLOSED', lotId: 1, winnerId: 'bid-B', winnerName: 'Ben', amount: 1100000 }, 14000);
+
+  assert.deepEqual(lotTrades(state, 1).map((t) => t.amount), [1100000, 1050000]);
+  assert.deepEqual(lotTrades(state, 2).map((t) => t.amount), [600000]);
+  assert.deepEqual(lotTrades(state, 3), []);
+});

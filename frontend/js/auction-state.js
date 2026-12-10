@@ -42,6 +42,7 @@ export function applyEvent(state, msg, nowMs) {
     const extended = msg.extended ? ' (time extended)' : '';
     return withLot(state, next, {
       at: nowMs, lotId: lot.lotId, kind: 'bid',
+      amount: msg.currentPrice, bidderId: msg.leaderId, bidderName: msg.leaderName, extended: Boolean(msg.extended),
       text: `${msg.leaderName} bid ${formatVnd(msg.currentPrice)} on "${lot.name}"${extended}`,
     });
   }
@@ -67,6 +68,28 @@ function withLot(state, lot, feedEntry) {
     lots: { ...state.lots, [lot.lotId]: lot },
     feed: [feedEntry, ...state.feed].slice(0, FEED_LIMIT),
   };
+}
+
+/** Bids on one lot seen since the page loaded, newest first. */
+export function lotTrades(state, lotId) {
+  return state.feed.filter((entry) => entry.kind === 'bid' && entry.lotId === lotId);
+}
+
+/** Change of the current price against the starting price. */
+export function priceChange(lot) {
+  if (lot.bidCount === 0 || !lot.startingPrice) {
+    return { abs: 0, pct: 0 };
+  }
+  const abs = lot.currentPrice - lot.startingPrice;
+  return { abs, pct: (abs / lot.startingPrice) * 100 };
+}
+
+export function formatPct(pct) {
+  const fixed = Math.abs(pct).toFixed(2);
+  if (Number(fixed) === 0) {
+    return '0.00%';
+  }
+  return `${pct > 0 ? '+' : '-'}${fixed}%`;
 }
 
 export function suggestedBid(lot) {

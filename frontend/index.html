@@ -9,62 +9,103 @@
 <body>
 <header class="topbar">
     <div class="brand">
-        <span class="logo">⚡</span>
-        <div>
-            <h1>Live Auction</h1>
-            <p class="subtitle">Aeron + SBE + EMQX · realtime</p>
-        </div>
+        <span class="mark" aria-hidden="true">LA</span>
+        <span class="brand-name">Live Auction</span>
     </div>
+    <nav class="nav">
+        <a class="active" href="#">Auctions</a>
+        <span class="nav-sub">Aeron · SBE · EMQX</span>
+    </nav>
     <div class="me">
-        <span id="connection" class="badge badge-offline">Connecting…</span>
-        <span class="who">You are <strong id="my-name"></strong></span>
-        <button id="change-name" class="link" type="button">Change name</button>
+        <span id="connection" class="conn offline"><i></i><span class="conn-text">Connecting…</span></span>
+        <span class="user"><span id="avatar" class="avatar"></span><strong id="my-name"></strong></span>
+        <button id="change-name" class="ghost" type="button">Change name</button>
     </div>
 </header>
 
-<main class="layout">
-    <section>
-        <h2>Live lots</h2>
-        <div id="lots" class="lots" aria-live="polite">
-            <p class="empty">Loading lots…</p>
+<main class="terminal">
+    <section class="panel ticker" aria-live="polite">
+        <div class="t-symbol">
+            <div class="sym" id="t-symbol">—</div>
+            <div class="sub" id="t-name">Loading lots…</div>
         </div>
+        <div class="t-price">
+            <div class="big" id="t-price">—</div>
+            <div class="sub" id="t-change">—</div>
+        </div>
+        <dl class="t-stats">
+            <div><dt>Starting price</dt><dd id="t-start">—</dd></div>
+            <div><dt>Bid step</dt><dd id="t-step">—</dd></div>
+            <div><dt>Bids</dt><dd id="t-bids">—</dd></div>
+            <div><dt>Leader</dt><dd id="t-leader">—</dd></div>
+            <div><dt>Ends in</dt><dd id="t-ends" class="countdown">--:--</dd></div>
+            <div><dt>Status</dt><dd><span id="t-status" class="tag">—</span></dd></div>
+        </dl>
     </section>
-    <aside>
-        <h2>Activity</h2>
+
+    <section class="panel markets">
+        <div class="panel-head">
+            <input id="search" class="search" type="search" placeholder="Search lots" autocomplete="off">
+        </div>
+        <table class="grid-table">
+            <thead>
+            <tr><th>Lot</th><th class="num">Last (₫)</th><th class="num">Change</th></tr>
+            </thead>
+            <tbody id="markets-body">
+            <tr><td colspan="3" class="empty">Loading lots…</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel chart-panel">
+        <div class="panel-head tabs">
+            <span class="tab active">Price</span>
+            <span class="hint">Accepted bids since this page opened</span>
+        </div>
+        <svg id="chart" class="chart" viewBox="0 0 800 280" role="img" aria-label="Price chart of the selected lot"></svg>
+    </section>
+
+    <section class="panel order">
+        <div class="panel-head tabs">
+            <span class="tab active">Place bid</span>
+        </div>
+        <form id="bid-form" class="order-form">
+            <div class="row"><span>Minimum bid</span><strong id="o-min">—</strong></div>
+            <div class="row"><span>Bid step</span><strong id="o-step">—</strong></div>
+            <label class="field">
+                <span class="field-label">Amount</span>
+                <input id="o-amount" type="number" inputmode="numeric" min="1" step="1" required>
+                <span class="field-unit">VND</span>
+            </label>
+            <div class="chips">
+                <button type="button" class="chip" data-steps="0">Min</button>
+                <button type="button" class="chip" data-steps="1">+1 step</button>
+                <button type="button" class="chip" data-steps="5">+5 steps</button>
+                <button type="button" class="chip" data-steps="10">+10 steps</button>
+            </div>
+            <button id="o-submit" class="buy" type="submit">Place bid</button>
+            <p id="o-note" class="note"></p>
+        </form>
+    </section>
+
+    <section class="panel trades">
+        <div class="panel-head"><span class="title">Bid history</span></div>
+        <table class="grid-table">
+            <thead>
+            <tr><th>Time</th><th class="num">Price (₫)</th><th class="num">Bidder</th></tr>
+            </thead>
+            <tbody id="trades-body"></tbody>
+        </table>
+        <p id="trades-empty" class="empty">No bids on this lot yet.</p>
+    </section>
+
+    <section class="panel activity">
+        <div class="panel-head"><span class="title">Market activity</span></div>
         <ol id="feed" class="feed"></ol>
-    </aside>
+    </section>
 </main>
 
 <div id="toasts" class="toasts" aria-live="assertive"></div>
-
-<template id="lot-template">
-    <article class="lot">
-        <header>
-            <h3 class="lot-name"></h3>
-            <span class="status"></span>
-        </header>
-        <div class="price-row">
-            <div>
-                <div class="label">Current price</div>
-                <div class="price"></div>
-            </div>
-            <div class="countdown-box">
-                <div class="label">Time left</div>
-                <div class="countdown"></div>
-            </div>
-        </div>
-        <div class="leader"></div>
-        <form class="bid-form">
-            <input class="bid-input" type="number" inputmode="numeric" min="1" step="1" required>
-            <button class="bid-button" type="submit">Place bid</button>
-        </form>
-        <div class="quick">
-            <button type="button" class="quick-btn" data-steps="1">+1 step</button>
-            <button type="button" class="quick-btn" data-steps="5">+5 steps</button>
-            <span class="hint"></span>
-        </div>
-    </article>
-</template>
 
 <script type="module" src="js/app.js"></script>
 </body>
