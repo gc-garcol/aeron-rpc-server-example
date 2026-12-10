@@ -14,6 +14,20 @@ public sealed interface FeCommand
     {
     }
 
+    /**
+     * A new lot listed by {@code bidderId}; {@code name} and {@code sellerName} are already stripped.
+     */
+    record CreateLot(
+        String bidderId,
+        String requestId,
+        String name,
+        long startingPrice,
+        long minIncrement,
+        long durationSeconds,
+        String sellerName) implements FeCommand
+    {
+    }
+
     record GetSnapshot(String bidderId, String requestId) implements FeCommand
     {
     }

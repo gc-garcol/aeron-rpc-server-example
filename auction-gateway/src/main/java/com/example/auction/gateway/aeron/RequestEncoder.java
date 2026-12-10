@@ -1,6 +1,8 @@
 package com.example.auction.gateway.aeron;
 
+import com.example.auction.gateway.command.FeCommand;
 import com.example.auction.protocol.sbe.ConnectRequestEncoder;
+import com.example.auction.protocol.sbe.CreateLotRequestEncoder;
 import com.example.auction.protocol.sbe.MessageHeaderEncoder;
 import com.example.auction.protocol.sbe.PlaceBidRequestEncoder;
 import com.example.auction.protocol.sbe.SnapshotRequestEncoder;
@@ -18,6 +20,7 @@ public final class RequestEncoder
     private final ConnectRequestEncoder connectRequest = new ConnectRequestEncoder();
     private final PlaceBidRequestEncoder placeBid = new PlaceBidRequestEncoder();
     private final SnapshotRequestEncoder snapshotRequest = new SnapshotRequestEncoder();
+    private final CreateLotRequestEncoder createLot = new CreateLotRequestEncoder();
 
     public DirectBuffer buffer()
     {
@@ -48,5 +51,18 @@ public final class RequestEncoder
     {
         snapshotRequest.wrapAndApplyHeader(buffer, 0, header).correlationId(correlationId);
         return MessageHeaderEncoder.ENCODED_LENGTH + snapshotRequest.encodedLength();
+    }
+
+    public int createLot(final long correlationId, final FeCommand.CreateLot command)
+    {
+        createLot.wrapAndApplyHeader(buffer, 0, header)
+            .correlationId(correlationId)
+            .startingPrice(command.startingPrice())
+            .minIncrement(command.minIncrement())
+            .durationMs(command.durationSeconds() * 1000L)
+            .sellerId(command.bidderId())
+            .sellerName(command.sellerName())
+            .name(command.name());
+        return MessageHeaderEncoder.ENCODED_LENGTH + createLot.encodedLength();
     }
 }

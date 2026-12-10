@@ -1,5 +1,6 @@
 package com.example.auction.gateway.core;
 
+import com.example.auction.protocol.sbe.CreateLotRequestDecoder;
 import com.example.auction.protocol.sbe.PlaceBidRequestDecoder;
 import com.example.auction.protocol.sbe.SnapshotRequestDecoder;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GatewayBridgeTest
 {
     private static final String REPLY_A = "auction/reply/bid-A";
+    private static final String REPLY_SELLER = "auction/reply/seller-1";
 
     private final FakeMqttPort mqtt = new FakeMqttPort();
     private final CapturingSink sink = new CapturingSink();
@@ -214,6 +216,53 @@ class GatewayBridgeTest
         bridge.onBidRejected(12_345L, 1, "BID_TOO_LOW", 1L);
 
         assertThat(mqtt.published).isEmpty();
+    }
+
+    @Test
+    void encodesCreateLotAsSbeWithFreshCorrelation()
+    {
+        sendBid("bid-A", "r1", 1, 1_200_000L, "An");
+        command("seller-1", createLotJson("c1", 1_000_000L));
+
+        assertThat(sink.messages).hasSize(2);
+        assertThat(sink.templateId(1)).isEqualTo(CreateLotRequestDecoder.TEMPLATE_ID);
+        final CreateLotRequestDecoder request = sink.createLot(1);
+        assertThat(request.startingPrice()).isEqualTo(1_000_000L);
+        assertThat(request.minIncrement()).isEqualTo(50_000L);
+        assertThat(request.durationMs()).isEqualTo(300_000L);
+        assertThat(request.sellerId()).isEqualTo("seller-1");
+        assertThat(request.sellerName()).isEqualTo("Ánh");
+        assertThat(request.name()).isEqualTo("Bình gốm");
+        assertThat(sink.correlationOf(1)).isNotEqualTo(sink.correlationOf(0));
+        assertThat(mqtt.published).isEmpty();
+    }
+
+    @Test
+    void invalidCreateLotRepliesInvalidRequestWithoutContactingServer()
+    {
+        command("seller-1", createLotJson("c2", 0L));
+
+        assertThat(sink.messages).isEmpty();
+        assertError(REPLY_SELLER, "c2", "INVALID_REQUEST");
+        assertThat(pending.size()).isZero();
+    }
+
+    @Test
+    void createLotRepliesServerUnavailableWhenNotReady()
+    {
+        bridge.onCommand(new InboundCommand("seller-1",
+            createLotJson("c3", 1_000_000L).getBytes(StandardCharsets.UTF_8)), sink, false);
+
+        assertThat(sink.messages).isEmpty();
+        assertError(REPLY_SELLER, "c3", "SERVER_UNAVAILABLE");
+        assertThat(pending.size()).isZero();
+    }
+
+    private static String createLotJson(final String requestId, final long startingPrice)
+    {
+        return "{\"type\":\"CREATE_LOT\",\"requestId\":\"" + requestId + "\",\"name\":\"Bình gốm\"," +
+            "\"startingPrice\":" + startingPrice + ",\"minIncrement\":50000,\"durationSeconds\":300," +
+            "\"sellerName\":\"Ánh\"}";
     }
 
     private void assertError(final String topic, final String requestId, final String code)

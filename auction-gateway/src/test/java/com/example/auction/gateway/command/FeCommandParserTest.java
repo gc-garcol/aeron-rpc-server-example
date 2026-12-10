@@ -119,6 +119,89 @@ class FeCommandParserTest
         assertThat(ex.requestId()).isEqualTo("r9");
     }
 
+    @Test
+    void parsesCreateLot()
+    {
+        final FeCommand command = parse("seller-1", """
+            {"type":"CREATE_LOT","requestId":"c1","name":"  Bình gốm Chu Đậu  ","startingPrice":1000000,\
+            "minIncrement":50000,"durationSeconds":300,"sellerName":"  Ánh  "}""");
+
+        assertThat(command).isEqualTo(new FeCommand.CreateLot(
+            "seller-1", "c1", "Bình gốm Chu Đậu", 1_000_000L, 50_000L, 300L, "Ánh"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<missing>", "42", "\"   \"", "\"ẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤ\""})
+    void rejectsInvalidLotName(final String name)
+    {
+        assertCreateLotRejected("name", name);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-5", "1000000000000001", "1.5", "\"100\"", "<missing>"})
+    void rejectsInvalidLotPrices(final String price)
+    {
+        assertCreateLotRejected("startingPrice", price);
+        assertCreateLotRejected("minIncrement", price);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9", "86401", "30.5", "\"60\"", "<missing>"})
+    void rejectsInvalidLotDuration(final String duration)
+    {
+        assertCreateLotRejected("durationSeconds", duration);
+    }
+
+    @Test
+    void acceptsLotBoundaryValues()
+    {
+        final FeCommand low = parse("seller-1", createLotJson(Map.of(
+            "startingPrice", "1", "minIncrement", "1", "durationSeconds", "10")));
+        final FeCommand high = parse("seller-1", createLotJson(Map.of(
+            "startingPrice", "1000000000000000", "minIncrement", "1000000000000000", "durationSeconds", "86400")));
+
+        assertThat(low).isEqualTo(new FeCommand.CreateLot("seller-1", "c1", "Bình", 1L, 1L, 10L, "Ánh"));
+        assertThat(high).isEqualTo(new FeCommand.CreateLot(
+            "seller-1", "c1", "Bình", 1_000_000_000_000_000L, 1_000_000_000_000_000L, 86_400L, "Ánh"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<missing>", "\"\"", "\"ẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤẤ\""})
+    void rejectsInvalidSellerName(final String sellerName)
+    {
+        assertCreateLotRejected("sellerName", sellerName);
+    }
+
+    private void assertCreateLotRejected(final String field, final String rawValue)
+    {
+        final String json = createLotJson(Map.of(field, rawValue));
+
+        assertThatThrownBy(() -> parse("seller-1", json))
+            .isInstanceOf(ValidationException.class)
+            .hasMessageContaining(field)
+            .extracting(ex -> ((ValidationException)ex).requestId()).isEqualTo("c1");
+    }
+
+    /**
+     * A valid CREATE_LOT with some fields replaced by raw JSON values; "&lt;missing&gt;" drops the field.
+     */
+    private static String createLotJson(final Map<String, String> overrides)
+    {
+        final Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("type", "\"CREATE_LOT\"");
+        fields.put("requestId", "\"c1\"");
+        fields.put("name", "\"Bình\"");
+        fields.put("startingPrice", "1000000");
+        fields.put("minIncrement", "50000");
+        fields.put("durationSeconds", "300");
+        fields.put("sellerName", "\"Ánh\"");
+        fields.putAll(overrides);
+        return fields.entrySet().stream()
+            .filter(e -> !e.getValue().equals("<missing>"))
+            .map(e -> "\"" + e.getKey() + "\":" + e.getValue())
+            .collect(Collectors.joining(",", "{", "}"));
+    }
+
     private FeCommand parse(final String bidderId, final String json)
     {
         return parser.parse(bidderId, json.getBytes(StandardCharsets.UTF_8));

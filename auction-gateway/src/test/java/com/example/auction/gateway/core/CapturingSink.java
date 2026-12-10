@@ -1,6 +1,7 @@
 package com.example.auction.gateway.core;
 
 import com.example.auction.protocol.MessageSink;
+import com.example.auction.protocol.sbe.CreateLotRequestDecoder;
 import com.example.auction.protocol.sbe.MessageHeaderDecoder;
 import com.example.auction.protocol.sbe.PlaceBidRequestDecoder;
 import com.example.auction.protocol.sbe.SnapshotRequestDecoder;
@@ -38,11 +39,20 @@ final class CapturingSink implements MessageSink
         return new PlaceBidRequestDecoder().wrapAndApplyHeader(messages.get(index), 0, new MessageHeaderDecoder());
     }
 
+    CreateLotRequestDecoder createLot(final int index)
+    {
+        return new CreateLotRequestDecoder().wrapAndApplyHeader(messages.get(index), 0, new MessageHeaderDecoder());
+    }
+
     long correlationOf(final int index)
     {
         if (templateId(index) == PlaceBidRequestDecoder.TEMPLATE_ID)
         {
             return placeBid(index).correlationId();
+        }
+        if (templateId(index) == CreateLotRequestDecoder.TEMPLATE_ID)
+        {
+            return createLot(index).correlationId();
         }
         return new SnapshotRequestDecoder()
             .wrapAndApplyHeader(messages.get(index), 0, new MessageHeaderDecoder()).correlationId();

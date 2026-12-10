@@ -64,13 +64,14 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 2.1, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
   - Done: TC-2.14–2.17 fail ("ignoring unknown templateId 9", snapshot thiếu seller) → pass; TC-2.18 cũng fail trước GREEN (không có lot để đóng); e2e bắt được lỗi decode snapshot ở Gateway → `GatewayAdapter` đọc bỏ qua seller; sửa 2 test decode/encode thiếu var data (xem test-plan); full suite Java 544, FE 17 pass, 0 skipped
 
-- [ ] 6. Gateway: parse, kiểm tra và gửi `CREATE_LOT` tới Server
+- [x] 6. Gateway: parse, kiểm tra và gửi `CREATE_LOT` tới Server
   - Tests: TC-1.6, TC-1.7, TC-1.8, TC-1.9, TC-1.10, TC-1.11, TC-1.12, TC-1.13, TC-1.16
   - RED: `FeCommandParserTest`, `GatewayBridgeTest`. Lỗi mong đợi: `FeCommand.CreateLot` chưa có (compile); sau khi thêm record, parse ném "unknown type 'CREATE_LOT'" nên TC-1.12 nhận `ERROR INVALID_REQUEST` thay vì sink nhận `CreateLotRequest`.
   - GREEN: `FeCommand.CreateLot`; case `CREATE_LOT` trong `FeCommandParser` dùng `LotLimits`; `RequestEncoder#createLot`; nhánh `CreateLot` trong `GatewayBridge#onCommand` (switch trên sealed interface buộc phải thêm cùng lúc với record).
   - Ghi chú: TC-1.13 và TC-1.16 đi qua luồng lỗi chung có sẵn, nên sẽ pass ngay khi parse và nhánh encode tồn tại; chúng nằm ở đây để khoá hành vi đó cho `CREATE_LOT`.
   - REFACTOR: tách `displayName(root, field, requestId)` cho `bidderName`/`sellerName`.
   - _Requirements: 1.1–1.5, 1.8_
+  - Done: TC-1.6–1.11, TC-1.12, TC-1.16 fail ("unknown type 'CREATE_LOT'" → INVALID_REQUEST) → pass; TC-1.13 pass ngay qua luồng lỗi chung (như ghi chú); tách `displayName`; full suite Java 567, FE 17 pass, 0 skipped
 
 - [ ] 7. Gateway: decode message mới và JSON cho FE
   - Tests: TC-3.2, TC-3.3, TC-3.4, TC-3.5

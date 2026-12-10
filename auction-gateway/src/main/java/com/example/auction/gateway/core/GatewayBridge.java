@@ -76,6 +76,7 @@ public final class GatewayBridge implements ServerMessageListener
             case FeCommand.PlaceBid bid ->
                 encoder.placeBid(correlationId, bid.lotId(), bid.amount(), bid.bidderId(), bid.bidderName());
             case FeCommand.GetSnapshot ignored -> encoder.snapshotRequest(correlationId);
+            case FeCommand.CreateLot lot -> encoder.createLot(correlationId, lot);
         };
         if (!serverSink.send(encoder.buffer(), 0, length))
         {

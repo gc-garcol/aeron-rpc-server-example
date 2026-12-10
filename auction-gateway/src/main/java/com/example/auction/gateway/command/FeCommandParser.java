@@ -1,5 +1,6 @@
 package com.example.auction.gateway.command;
 
+import com.example.auction.protocol.LotLimits;
 import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -47,7 +48,8 @@ public final class FeCommandParser
                 requestId,
                 requiredInt(root, "lotId", requestId),
                 requiredLong(root, "amount", requestId),
-                bidderName(root, requestId));
+                displayName(root, "bidderName", requestId));
+            case "CREATE_LOT" -> createLot(root, bidderId, requestId);
             case "GET_SNAPSHOT" -> new FeCommand.GetSnapshot(bidderId, requestId);
             default -> throw new ValidationException(requestId, "unknown type '" + type + "'");
         };
@@ -115,13 +117,46 @@ public final class FeCommandParser
         return node.longValue();
     }
 
-    private static String bidderName(final JsonNode root, final String requestId)
+    private static FeCommand.CreateLot createLot(final JsonNode root, final String bidderId, final String requestId)
     {
-        final String name = requiredText(root, "bidderName", requestId).strip();
+        final String name = requiredText(root, "name", requestId);
+        if (!LotLimits.isValidName(name))
+        {
+            throw new ValidationException(requestId, "name must have 1.." + LotLimits.MAX_NAME_CODE_POINTS +
+                " characters");
+        }
+        final long startingPrice = price(root, "startingPrice", requestId);
+        final long minIncrement = price(root, "minIncrement", requestId);
+        final long durationSeconds = requiredLong(root, "durationSeconds", requestId);
+        if (!LotLimits.isValidDurationSeconds(durationSeconds))
+        {
+            throw new ValidationException(requestId, "durationSeconds must be " + LotLimits.MIN_DURATION_SECONDS +
+                ".." + LotLimits.MAX_DURATION_SECONDS);
+        }
+        return new FeCommand.CreateLot(bidderId, requestId, name.strip(), startingPrice, minIncrement,
+            durationSeconds, displayName(root, "sellerName", requestId));
+    }
+
+    private static long price(final JsonNode root, final String field, final String requestId)
+    {
+        final long value = requiredLong(root, field, requestId);
+        if (!LotLimits.isValidPrice(value))
+        {
+            throw new ValidationException(requestId, field + " must be 1.." + LotLimits.MAX_PRICE);
+        }
+        return value;
+    }
+
+    /**
+     * A person's display name ({@code bidderName}, {@code sellerName}): stripped, 1..32 code points.
+     */
+    private static String displayName(final JsonNode root, final String field, final String requestId)
+    {
+        final String name = requiredText(root, field, requestId).strip();
         final int codePoints = name.codePointCount(0, name.length());
         if (codePoints < 1 || codePoints > MAX_NAME_CODE_POINTS)
         {
-            throw new ValidationException(requestId, "bidderName must have 1.." + MAX_NAME_CODE_POINTS +
+            throw new ValidationException(requestId, field + " must have 1.." + MAX_NAME_CODE_POINTS +
                 " characters");
         }
         return name;
