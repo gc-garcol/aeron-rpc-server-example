@@ -103,13 +103,14 @@ Definition of done for every task:
   - _Requirements: 3.4, 5.7_
   - Done: TC-5.20, 5.21 (+ drainAll) failed (skeleton) → pass; full suite 321 tests green
 
-- [ ] 9. Decode server messages and build JSON for the FE
+- [x] 9. Decode server messages and build JSON for the FE
   - Tests: TC-2.9, TC-5.26, TC-5.10
   - RED:
     - `auction-gateway/src/test/java/.../aeron/GatewayAdapterTest.java`: encodes with the real SBE codec and records listener calls. Expected failure: the listener is never called.
     - `.../json/ReplyJsonTest.java`: expected failure, the JSON still contains winner fields that are null.
   - GREEN: `ServerMessageListener`, `GatewayAdapter`, `ReplyJson`.
   - _Requirements: 2.1, 2.4, 5.3, 5.4_
+  - Done: TC-2.9, 5.26, 5.10 (+ LOT_CLOSED with a winner) failed (listener never called / JSON '{}') → pass; full suite 325 tests green
 
 - [ ] 10. `GatewayBridge`: route FE ↔ Server
   - Tests: TC-3.9, TC-3.11, TC-3.12, TC-5.5, TC-5.6, TC-5.7, TC-5.8, TC-5.9, TC-5.11, TC-5.19, TC-5.22, TC-5.23, TC-5.24, TC-P5
