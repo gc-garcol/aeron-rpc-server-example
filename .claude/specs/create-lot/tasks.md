@@ -80,11 +80,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 1.6, 1.7, 2.8, 3.1_
   - Done: TC-3.2–3.5 không compile → stub: fail trên assertion ("ignoring unknown templateId 10/11/12", JSON `{}`) → pass; `writeLot` dùng chung cho snapshot và LOT_OPENED; bỏ đoạn skip seller tạm của task 5; full suite Java 571, FE 17 pass, 0 skipped
 
-- [ ] 8. Gateway: trả kết quả tạo lot và broadcast `LOT_OPENED`
+- [x] 8. Gateway: trả kết quả tạo lot và broadcast `LOT_OPENED`
   - Tests: TC-1.14, TC-1.15, TC-1.17, TC-3.1
   - RED: `GatewayBridgeTest`. Lỗi mong đợi: không có gì được publish lên reply topic cho `LOT_CREATED`/`LOT_REJECTED` và lên `auction/events` cho `LOT_OPENED` (các hàm còn rỗng từ task 7). Phần "reply muộn bị bỏ qua" của TC-1.17 pass sẵn với hàm rỗng; phần `TIMEOUT` pass nhờ luồng chung, nên TC-1.17 chỉ thật sự có ý nghĩa sau GREEN (khi `onLotCreated` có publish).
   - GREEN: `GatewayBridge#onLotCreated`/`onLotRejected` qua `complete(correlationId)` → `auction/reply/{bidderId}`; `onLotOpened` → `EVENTS_TOPIC`.
   - _Requirements: 1.6, 1.7, 1.8, 3.1_
+  - Done: TC-1.14, 1.15, TC-3.1 fail (không publish gì) → pass; TC-1.17 pass cả trước GREEN như dự kiến, nay có ý nghĩa vì `onLotCreated`/`onLotRejected` có publish; full suite Java 575, FE 17 pass, 0 skipped
 
 - [ ] 9. FE: lot mới trong state, form đăng lot, lot của mình
 - [ ] 9.1 Logic thuần

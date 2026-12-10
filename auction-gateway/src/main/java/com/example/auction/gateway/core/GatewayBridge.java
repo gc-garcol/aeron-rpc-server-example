@@ -144,16 +144,21 @@ public final class GatewayBridge implements ServerMessageListener
     @Override
     public void onLotCreated(final long correlationId, final int lotId, final long endsAtMs)
     {
+        complete(correlationId).ifPresent(request -> mqtt.publish(replyTopic(request.bidderId()),
+            ReplyJson.lotCreated(request.requestId(), lotId, endsAtMs)));
     }
 
     @Override
     public void onLotRejected(final long correlationId, final String reason)
     {
+        complete(correlationId).ifPresent(request -> mqtt.publish(replyTopic(request.bidderId()),
+            ReplyJson.lotRejected(request.requestId(), reason)));
     }
 
     @Override
     public void onLotOpened(final LotState lot)
     {
+        mqtt.publish(EVENTS_TOPIC, ReplyJson.lotOpened(lot));
     }
 
     private Optional<PendingRequest> complete(final long correlationId)

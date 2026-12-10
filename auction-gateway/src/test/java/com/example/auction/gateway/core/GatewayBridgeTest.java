@@ -258,6 +258,69 @@ class GatewayBridgeTest
         assertThat(pending.size()).isZero();
     }
 
+    @Test
+    void publishesLotCreatedToSellerReplyTopic()
+    {
+        command("seller-1", createLotJson("c1", 1_000_000L));
+
+        bridge.onLotCreated(sink.correlationOf(0), 4, 305_000L);
+
+        assertThat(mqtt.published).hasSize(1);
+        assertThat(mqtt.last().topic()).isEqualTo(REPLY_SELLER);
+        final JsonNode json = mqtt.last().json();
+        assertThat(json.get("type").asText()).isEqualTo("LOT_CREATED");
+        assertThat(json.get("requestId").asText()).isEqualTo("c1");
+        assertThat(json.get("lotId").asInt()).isEqualTo(4);
+        assertThat(json.get("endsAt").asLong()).isEqualTo(305_000L);
+        assertThat(pending.size()).isZero();
+    }
+
+    @Test
+    void publishesLotRejectedWithReason()
+    {
+        command("seller-1", createLotJson("c1", 1_000_000L));
+
+        bridge.onLotRejected(sink.correlationOf(0), "TOO_MANY_LOTS");
+
+        assertThat(mqtt.last().topic()).isEqualTo(REPLY_SELLER);
+        final JsonNode json = mqtt.last().json();
+        assertThat(json.get("type").asText()).isEqualTo("LOT_REJECTED");
+        assertThat(json.get("requestId").asText()).isEqualTo("c1");
+        assertThat(json.get("reason").asText()).isEqualTo("TOO_MANY_LOTS");
+        assertThat(pending.size()).isZero();
+    }
+
+    @Test
+    void createLotTimesOutAndIgnoresLateReply()
+    {
+        clock.update(0L);
+        command("seller-1", createLotJson("c1", 1_000_000L));
+        clock.update(2_000L);
+        bridge.onTimer();
+        assertError(REPLY_SELLER, "c1", "TIMEOUT");
+
+        bridge.onLotCreated(sink.correlationOf(0), 4, 305_000L);
+        bridge.onLotRejected(sink.correlationOf(0), "INVALID_LOT");
+
+        assertThat(mqtt.published).hasSize(1);
+    }
+
+    @Test
+    void publishesLotOpenedToEventsTopic()
+    {
+        bridge.onLotOpened(new LotState(4, "Bình gốm", 200_000L, 200_000L, 20_000L, 200_000L, 67_000L, "OPEN", 0,
+            "", "", "seller-1", "Ánh"));
+
+        assertThat(mqtt.published).hasSize(1);
+        assertThat(mqtt.last().topic()).isEqualTo(GatewayBridge.EVENTS_TOPIC);
+        final JsonNode json = mqtt.last().json();
+        assertThat(json.get("type").asText()).isEqualTo("LOT_OPENED");
+        assertThat(json.get("lotId").asInt()).isEqualTo(4);
+        assertThat(json.get("name").asText()).isEqualTo("Bình gốm");
+        assertThat(json.get("sellerId").asText()).isEqualTo("seller-1");
+        assertThat(json.get("sellerName").asText()).isEqualTo("Ánh");
+    }
+
     private static String createLotJson(final String requestId, final long startingPrice)
     {
         return "{\"type\":\"CREATE_LOT\",\"requestId\":\"" + requestId + "\",\"name\":\"Bình gốm\"," +
