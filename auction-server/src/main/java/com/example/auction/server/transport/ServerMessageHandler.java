@@ -5,7 +5,12 @@ import com.example.auction.protocol.sbe.BidAcceptedEncoder;
 import com.example.auction.protocol.sbe.BidRejectedEncoder;
 import com.example.auction.protocol.sbe.BooleanType;
 import com.example.auction.protocol.sbe.ConnectRequestDecoder;
+import com.example.auction.protocol.sbe.CreateLotRequestDecoder;
 import com.example.auction.protocol.sbe.LotClosedEncoder;
+import com.example.auction.protocol.sbe.LotCreatedEncoder;
+import com.example.auction.protocol.sbe.LotOpenedEncoder;
+import com.example.auction.protocol.sbe.LotRejectReason;
+import com.example.auction.protocol.sbe.LotRejectedEncoder;
 import com.example.auction.protocol.sbe.LotSnapshotEncoder;
 import com.example.auction.protocol.sbe.LotStatus;
 import com.example.auction.protocol.sbe.LotUpdatedEncoder;
@@ -16,6 +21,7 @@ import com.example.auction.protocol.sbe.RejectReason;
 import com.example.auction.protocol.sbe.SnapshotRequestDecoder;
 import com.example.auction.server.domain.AuctionBook;
 import com.example.auction.server.domain.BidOutcome;
+import com.example.auction.server.domain.CreateOutcome;
 import com.example.auction.server.domain.LotView;
 import org.agrona.DirectBuffer;
 import org.agrona.ExpandableDirectByteBuffer;
@@ -47,6 +53,7 @@ public final class ServerMessageHandler
     private final ConnectRequestDecoder connectRequest = new ConnectRequestDecoder();
     private final PlaceBidRequestDecoder placeBid = new PlaceBidRequestDecoder();
     private final SnapshotRequestDecoder snapshotRequest = new SnapshotRequestDecoder();
+    private final CreateLotRequestDecoder createLot = new CreateLotRequestDecoder();
 
     private final ExpandableDirectByteBuffer out = new ExpandableDirectByteBuffer(1024);
     private final MessageHeaderEncoder headerEncoder = new MessageHeaderEncoder();
@@ -55,6 +62,9 @@ public final class ServerMessageHandler
     private final LotUpdatedEncoder lotUpdated = new LotUpdatedEncoder();
     private final LotClosedEncoder lotClosed = new LotClosedEncoder();
     private final LotSnapshotEncoder lotSnapshot = new LotSnapshotEncoder();
+    private final LotCreatedEncoder lotCreated = new LotCreatedEncoder();
+    private final LotRejectedEncoder lotRejected = new LotRejectedEncoder();
+    private final LotOpenedEncoder lotOpened = new LotOpenedEncoder();
 
     private MessageSink sink;
 
@@ -92,6 +102,7 @@ public final class ServerMessageHandler
             case ConnectRequestDecoder.TEMPLATE_ID -> onConnectRequest(buffer, offset);
             case PlaceBidRequestDecoder.TEMPLATE_ID -> onPlaceBid(buffer, offset);
             case SnapshotRequestDecoder.TEMPLATE_ID -> onSnapshotRequest(buffer, offset);
+            case CreateLotRequestDecoder.TEMPLATE_ID -> onCreateLot(buffer, offset);
             default -> LOG.warn("ignoring unknown templateId {}", headerDecoder.templateId());
         }
     }
@@ -195,9 +206,58 @@ public final class ServerMessageHandler
                 .bidCount(lot.bidCount())
                 .name(lot.name())
                 .leaderId(lot.leaderId())
-                .leaderName(lot.leaderName());
+                .leaderName(lot.leaderName())
+                .sellerId(lot.sellerId())
+                .sellerName(lot.sellerName());
         }
         send(lotSnapshot.encodedLength());
+    }
+
+    private void onCreateLot(final DirectBuffer buffer, final int offset)
+    {
+        createLot.wrapAndApplyHeader(buffer, offset, headerDecoder);
+        final long correlationId = createLot.correlationId();
+        final long startingPrice = createLot.startingPrice();
+        final long minIncrement = createLot.minIncrement();
+        final long durationMs = createLot.durationMs();
+        final String sellerId = createLot.sellerId();
+        final String sellerName = createLot.sellerName();
+        final String name = createLot.name();
+
+        final CreateOutcome outcome = book.createLot(
+            name, startingPrice, minIncrement, durationMs, sellerId, sellerName, clock.time());
+        switch (outcome)
+        {
+            case CreateOutcome.Created created -> sendCreated(correlationId, created.lot());
+            case CreateOutcome.Rejected rejected ->
+            {
+                lotRejected.wrapAndApplyHeader(out, 0, headerEncoder)
+                    .correlationId(correlationId)
+                    .reason(LotRejectReason.valueOf(rejected.reason().name()));
+                send(lotRejected.encodedLength());
+                LOG.info("lot from '{}' rejected: {}", sellerId, rejected.reason());
+            }
+        }
+    }
+
+    private void sendCreated(final long correlationId, final LotView lot)
+    {
+        lotCreated.wrapAndApplyHeader(out, 0, headerEncoder)
+            .correlationId(correlationId)
+            .lotId(lot.lotId())
+            .endsAtMs(lot.endsAtMs());
+        send(lotCreated.encodedLength());
+
+        lotOpened.wrapAndApplyHeader(out, 0, headerEncoder)
+            .lotId(lot.lotId())
+            .startingPrice(lot.startingPrice())
+            .minIncrement(lot.minIncrement())
+            .endsAtMs(lot.endsAtMs())
+            .name(lot.name())
+            .sellerId(lot.sellerId())
+            .sellerName(lot.sellerName());
+        send(lotOpened.encodedLength());
+        LOG.info("lot {} '{}' opened by '{}' until {}", lot.lotId(), lot.name(), lot.sellerId(), lot.endsAtMs());
     }
 
     private void send(final int bodyLength)

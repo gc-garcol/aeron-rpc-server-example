@@ -97,6 +97,9 @@ public final class GatewayAdapter implements FragmentHandler
             final long minNextBid = bidCount == 0 ? startingPrice : currentPrice + minIncrement;
             lots.add(new LotState(lotId, lot.name(), startingPrice, currentPrice, minIncrement, minNextBid, endsAtMs,
                 status, bidCount, lot.leaderId(), lot.leaderName()));
+            // Var data must be read in full and in order, or the next group entry is decoded at the wrong offset.
+            lot.skipSellerId();
+            lot.skipSellerName();
         }
         listener.onSnapshot(correlationId, serverTimeMs, lots);
     }

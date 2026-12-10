@@ -39,8 +39,10 @@ class GatewayAdapterTest
         snapshot.lotsCount(2)
             .next().lotId(1).startingPrice(100L).currentPrice(100L).minIncrement(10L).endsAtMs(1000L)
             .status(LotStatus.OPEN).bidCount(0).name("Lô 1").leaderId("").leaderName("")
+            .sellerId("").sellerName("")
             .next().lotId(2).startingPrice(200L).currentPrice(300L).minIncrement(50L).endsAtMs(2000L)
-            .status(LotStatus.CLOSED).bidCount(2).name("Lô 2").leaderId("bid-A").leaderName("An");
+            .status(LotStatus.CLOSED).bidCount(2).name("Lô 2").leaderId("bid-A").leaderName("An")
+            .sellerId("").sellerName("");
         deliver(snapshot.encodedLength());
         deliver(new LotUpdatedEncoder().wrapAndApplyHeader(buffer, 0, header)
             .lotId(2).currentPrice(300L).minNextBid(350L).endsAtMs(410L).bidCount(2).extended(BooleanType.T)

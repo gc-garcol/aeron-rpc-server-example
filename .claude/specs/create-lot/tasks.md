@@ -56,12 +56,13 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 5.3_
   - Done: TC-5.3, TC-5.4 fail trên assertion (field cố định 50, không kiểm tra) → pass; property là `auction.max.open.lots` theo `Settings` (đã sửa spec); Helm thêm `server.maxOpenLots`; full suite Java 539, FE 17 pass, 0 skipped
 
-- [ ] 5. Server: xử lý `CreateLotRequest` trên transport
+- [x] 5. Server: xử lý `CreateLotRequest` trên transport
   - Tests: TC-2.14, TC-2.15, TC-2.16, TC-2.17, TC-2.18
   - RED: `ServerMessageHandlerTest`. Lỗi mong đợi: handler log "ignoring unknown templateId 9" nên sink không nhận gì (assertion fail); snapshot không có seller (giá trị rỗng).
   - GREEN: `ServerMessageHandler`: decode `CreateLotRequest`, gửi `LotCreated` + `LotOpened` hoặc `LotRejected`; snapshot ghi seller.
   - REFACTOR: tách hàm encode lot dùng chung nếu snapshot và `LotOpened` lặp code.
   - _Requirements: 2.1, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
+  - Done: TC-2.14–2.17 fail ("ignoring unknown templateId 9", snapshot thiếu seller) → pass; TC-2.18 cũng fail trước GREEN (không có lot để đóng); e2e bắt được lỗi decode snapshot ở Gateway → `GatewayAdapter` đọc bỏ qua seller; sửa 2 test decode/encode thiếu var data (xem test-plan); full suite Java 544, FE 17 pass, 0 skipped
 
 - [ ] 6. Gateway: parse, kiểm tra và gửi `CREATE_LOT` tới Server
   - Tests: TC-1.6, TC-1.7, TC-1.8, TC-1.9, TC-1.10, TC-1.11, TC-1.12, TC-1.13, TC-1.16

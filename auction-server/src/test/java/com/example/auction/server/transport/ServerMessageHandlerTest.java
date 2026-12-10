@@ -4,6 +4,11 @@ import com.example.auction.protocol.sbe.BidAcceptedDecoder;
 import com.example.auction.protocol.sbe.BidRejectedDecoder;
 import com.example.auction.protocol.sbe.BooleanType;
 import com.example.auction.protocol.sbe.ConnectRequestEncoder;
+import com.example.auction.protocol.sbe.CreateLotRequestEncoder;
+import com.example.auction.protocol.sbe.LotCreatedDecoder;
+import com.example.auction.protocol.sbe.LotOpenedDecoder;
+import com.example.auction.protocol.sbe.LotRejectReason;
+import com.example.auction.protocol.sbe.LotRejectedDecoder;
 import com.example.auction.protocol.sbe.LotClosedDecoder;
 import com.example.auction.protocol.sbe.LotSnapshotDecoder;
 import com.example.auction.protocol.sbe.LotStatus;
@@ -145,9 +150,9 @@ class ServerMessageHandlerTest
         for (final LotSnapshotDecoder.LotsDecoder lot : snapshot.lots())
         {
             lots.add(lot.lotId() + "|" + lot.currentPrice() + "|" + lot.status() + "|" + lot.name() + "|" +
-                lot.leaderId() + "|" + lot.leaderName());
+                lot.leaderId() + "|" + lot.leaderName() + "|" + lot.sellerId() + "|" + lot.sellerName());
         }
-        assertThat(lots).containsExactly("1|1000000|OPEN|Đồng hồ cổ||", "2|500000|OPEN|Tranh||");
+        assertThat(lots).containsExactly("1|1000000|OPEN|Đồng hồ cổ||||", "2|500000|OPEN|Tranh||||");
     }
 
     @Test
@@ -202,6 +207,112 @@ class ServerMessageHandlerTest
 
         assertThat(sink.messages).isEmpty();
         assertThat(book.snapshot().getFirst().bidCount()).isZero();
+    }
+
+    @Test
+    void createLotSendsLotCreatedThenLotOpened()
+    {
+        handler.sink(sink);
+        clock.update(7_000L);
+
+        createLot(55L, "Bình gốm Chu Đậu", 200_000L, 20_000L, 60_000L, "s1", "Ánh");
+
+        assertThat(sink.templateIds()).containsExactly(LotCreatedDecoder.TEMPLATE_ID, LotOpenedDecoder.TEMPLATE_ID);
+        final LotCreatedDecoder created = new LotCreatedDecoder().wrapAndApplyHeader(
+            sink.messages.getFirst(), 0, headerDecoder);
+        assertThat(created.correlationId()).isEqualTo(55L);
+        assertThat(created.lotId()).isEqualTo(3);
+        assertThat(created.endsAtMs()).isEqualTo(67_000L);
+        final LotOpenedDecoder opened = new LotOpenedDecoder().wrapAndApplyHeader(sink.last(), 0, headerDecoder);
+        assertThat(opened.lotId()).isEqualTo(3);
+        assertThat(opened.startingPrice()).isEqualTo(200_000L);
+        assertThat(opened.minIncrement()).isEqualTo(20_000L);
+        assertThat(opened.endsAtMs()).isEqualTo(67_000L);
+        assertThat(opened.name()).isEqualTo("Bình gốm Chu Đậu");
+        assertThat(opened.sellerId()).isEqualTo("s1");
+        assertThat(opened.sellerName()).isEqualTo("Ánh");
+    }
+
+    @Test
+    void rejectedCreateSendsOnlyLotRejected()
+    {
+        handler.sink(sink);
+        clock.update(7_000L);
+
+        createLot(56L, "Bình", 0L, 20_000L, 60_000L, "s1", "Ánh");
+
+        assertThat(sink.templateIds()).containsExactly(LotRejectedDecoder.TEMPLATE_ID);
+        final LotRejectedDecoder rejected = new LotRejectedDecoder().wrapAndApplyHeader(sink.last(), 0, headerDecoder);
+        assertThat(rejected.correlationId()).isEqualTo(56L);
+        assertThat(rejected.reason()).isEqualTo(LotRejectReason.INVALID_LOT);
+        assertThat(book.snapshot()).hasSize(2);
+    }
+
+    @Test
+    void snapshotIncludesCreatedLotWithSeller()
+    {
+        handler.sink(sink);
+        clock.update(7_000L);
+        createLot(57L, "Bình", 200_000L, 20_000L, 60_000L, "s1", "Ánh");
+        final SnapshotRequestEncoder encoder =
+            new SnapshotRequestEncoder().wrapAndApplyHeader(in, 0, headerEncoder).correlationId(58L);
+
+        handler.onMessage(in, 0, MessageHeaderEncoder.ENCODED_LENGTH + encoder.encodedLength());
+
+        final LotSnapshotDecoder snapshot = new LotSnapshotDecoder().wrapAndApplyHeader(sink.last(), 0, headerDecoder);
+        final List<String> lots = new ArrayList<>();
+        for (final LotSnapshotDecoder.LotsDecoder lot : snapshot.lots())
+        {
+            lots.add(lot.lotId() + "|" + lot.name() + "|" + lot.endsAtMs() + "|" + lot.leaderId() + "|" +
+                lot.leaderName() + "|" + lot.sellerId() + "|" + lot.sellerName());
+        }
+        assertThat(lots).containsExactly(
+            "1|Đồng hồ cổ|300000||||", "2|Tranh|600000||||", "3|Bình|67000|||s1|Ánh");
+    }
+
+    @Test
+    void ownLotBidIsRejectedWithOwnLotReason()
+    {
+        handler.sink(sink);
+        clock.update(7_000L);
+        createLot(59L, "Bình", 200_000L, 20_000L, 60_000L, "s1", "Ánh");
+        sink.messages.clear();
+
+        placeBid(60L, 3, 200_000L, "s1", "Ánh");
+
+        assertThat(sink.templateIds()).containsExactly(BidRejectedDecoder.TEMPLATE_ID);
+        final BidRejectedDecoder rejected = new BidRejectedDecoder().wrapAndApplyHeader(sink.last(), 0, headerDecoder);
+        assertThat(rejected.correlationId()).isEqualTo(60L);
+        assertThat(rejected.reason()).isEqualTo(RejectReason.OWN_LOT);
+        assertThat(rejected.minNextBid()).isEqualTo(200_000L);
+    }
+
+    @Test
+    void createdLotClosesOnceViaTimer()
+    {
+        handler.sink(sink);
+        clock.update(7_000L);
+        createLot(61L, "Bình", 200_000L, 20_000L, 10_000L, "s1", "Ánh");
+        sink.messages.clear();
+
+        clock.update(17_000L);
+        handler.onTimer();
+        handler.onTimer();
+
+        assertThat(sink.templateIds()).containsExactly(LotClosedDecoder.TEMPLATE_ID);
+        final LotClosedDecoder closed = new LotClosedDecoder().wrapAndApplyHeader(sink.last(), 0, headerDecoder);
+        assertThat(closed.lotId()).isEqualTo(3);
+        assertThat(closed.winnerId()).isEmpty();
+    }
+
+    private void createLot(
+        final long correlation, final String name, final long startingPrice, final long minIncrement,
+        final long durationMs, final String sellerId, final String sellerName)
+    {
+        final CreateLotRequestEncoder encoder = new CreateLotRequestEncoder().wrapAndApplyHeader(in, 0, headerEncoder)
+            .correlationId(correlation).startingPrice(startingPrice).minIncrement(minIncrement).durationMs(durationMs)
+            .sellerId(sellerId).sellerName(sellerName).name(name);
+        handler.onMessage(in, 0, MessageHeaderEncoder.ENCODED_LENGTH + encoder.encodedLength());
     }
 
     private void placeBid(final long correlation, final int lotId, final long amount, final String id, final String name)
