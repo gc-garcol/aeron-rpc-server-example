@@ -2,7 +2,7 @@
 import mqtt from 'https://unpkg.com/mqtt@5.17.0/dist/mqtt.esm.js';
 import {
   createState, applySnapshot, applyEvent, suggestedBid, remainingMs, canBid,
-  errorMessageVi, formatVnd, formatRemaining, loadOrCreateIdentity,
+  errorMessage, formatVnd, formatRemaining, loadOrCreateIdentity,
 } from './auction-state.js';
 
 const EVENTS_TOPIC = 'auction/events';
@@ -36,7 +36,7 @@ client.on('connect', () => {
   setConnection(true);
   client.subscribe([EVENTS_TOPIC, replyTopic], { qos: 1 }, (err) => {
     if (err) {
-      toast('Không đăng ký nhận cập nhật được.', 'error');
+      toast('Could not subscribe to updates.', 'error');
       return;
     }
     send({ type: 'GET_SNAPSHOT' });
@@ -44,7 +44,7 @@ client.on('connect', () => {
 });
 client.on('offline', () => setConnection(false));
 client.on('close', () => setConnection(false));
-client.on('reconnect', () => setConnection(false, 'Đang kết nối lại…'));
+client.on('reconnect', () => setConnection(false, 'Reconnecting…'));
 
 client.on('message', (topic, payload) => {
   let msg;
@@ -71,13 +71,13 @@ function onReply(msg) {
       render(true);
       break;
     case 'BID_ACCEPTED':
-      toast(`Đặt giá thành công: ${formatVnd(msg.amount)}`, 'ok');
+      toast(`Bid placed: ${formatVnd(msg.amount)}`, 'ok');
       break;
     case 'BID_REJECTED':
-      toast(errorMessageVi(msg.reason, msg), 'error');
+      toast(errorMessage(msg.reason, msg), 'error');
       break;
     case 'ERROR':
-      toast(errorMessageVi(msg.code, msg), 'error');
+      toast(errorMessage(msg.code, msg), 'error');
       break;
     default:
       break;
@@ -91,11 +91,11 @@ function send(command) {
 
 function placeBid(lotId, amount) {
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    toast(errorMessageVi('INVALID_AMOUNT'), 'error');
+    toast(errorMessage('INVALID_AMOUNT'), 'error');
     return;
   }
   if (!client.connected) {
-    toast(errorMessageVi('SERVER_UNAVAILABLE'), 'error');
+    toast(errorMessage('SERVER_UNAVAILABLE'), 'error');
     return;
   }
   send({ type: 'PLACE_BID', lotId, amount, bidderName: identity.name });
@@ -155,7 +155,7 @@ function updateCard(card, lot) {
   const mine = lot.leaderId === identity.bidderId && lot.bidCount > 0;
   card.name.textContent = lot.name;
   card.price.textContent = formatVnd(lot.currentPrice);
-  card.status.textContent = lot.status === 'OPEN' ? 'Đang mở' : 'Đã kết thúc';
+  card.status.textContent = lot.status === 'OPEN' ? 'Open' : 'Closed';
   card.status.className = `status ${lot.status === 'OPEN' ? 'open' : 'closed'}`;
   card.root.classList.toggle('closed', lot.status !== 'OPEN');
   card.root.classList.toggle('leading', mine && lot.status === 'OPEN');
@@ -163,15 +163,15 @@ function updateCard(card, lot) {
   card.leader.replaceChildren();
   if (lot.status === 'CLOSED') {
     card.leader.textContent = lot.winnerName
-      ? `🏆 Người thắng: ${lot.winnerName} (${formatVnd(lot.winningAmount)})`
-      : 'Không có người thắng';
+      ? `🏆 Winner: ${lot.winnerName} (${formatVnd(lot.winningAmount)})`
+      : 'No winner';
   } else if (lot.bidCount === 0) {
-    card.leader.textContent = 'Chưa có ai trả giá';
+    card.leader.textContent = 'No bids yet';
   } else {
     const who = document.createElement('span');
-    who.textContent = mine ? 'Bạn' : lot.leaderName;
+    who.textContent = mine ? 'You' : lot.leaderName;
     who.className = mine ? 'you' : '';
-    card.leader.append('Dẫn đầu: ', who, ` · ${lot.bidCount} lượt`);
+    card.leader.append('Leading: ', who, ` · ${lot.bidCount} ${lot.bidCount === 1 ? 'bid' : 'bids'}`);
   }
 
   const minNext = suggestedBid(lot);
@@ -180,7 +180,7 @@ function updateCard(card, lot) {
   }
   card.input.min = String(minNext);
   card.lastMin = minNext;
-  card.hint.textContent = `Tối thiểu ${formatVnd(minNext)} · bước ${formatVnd(lot.minIncrement)}`;
+  card.hint.textContent = `Minimum ${formatVnd(minNext)} · step ${formatVnd(lot.minIncrement)}`;
   updateTimer(card, lot);
 }
 
@@ -202,7 +202,7 @@ function renderFeed() {
     const li = document.createElement('li');
     li.className = entry.kind;
     const time = document.createElement('time');
-    time.textContent = new Date(entry.at).toLocaleTimeString('vi-VN');
+    time.textContent = new Date(entry.at).toLocaleTimeString('en-US');
     li.append(time, entry.text);
     return li;
   });
@@ -220,7 +220,7 @@ function flash(lotId) {
 
 function setConnection(online, text) {
   const badge = $('connection');
-  badge.textContent = online ? 'Đã kết nối' : (text ?? 'Mất kết nối');
+  badge.textContent = online ? 'Connected' : (text ?? 'Disconnected');
   badge.className = `badge ${online ? 'badge-online' : 'badge-offline'}`;
 }
 

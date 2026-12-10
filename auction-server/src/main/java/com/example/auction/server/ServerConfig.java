@@ -15,9 +15,9 @@ import java.util.Properties;
 public record ServerConfig(String serverUri, int streamId, List<LotSpec> lots, long antiSnipingMs, String aeronDir)
 {
     public static final String DEFAULT_LOTS =
-        "1|Đồng hồ cổ Thụy Sĩ 1920|1000000|50000|300;" +
-        "2|Tranh sơn dầu Phố cổ Hà Nội|500000|20000|420;" +
-        "3|Đàn guitar có chữ ký|2000000|100000|600";
+        "1|1920 Swiss pocket watch|1000000|50000|300;" +
+        "2|Hanoi Old Quarter oil painting|500000|20000|420;" +
+        "3|Signed acoustic guitar|2000000|100000|600";
 
     public static ServerConfig from(final Map<String, String> env, final Properties props)
     {

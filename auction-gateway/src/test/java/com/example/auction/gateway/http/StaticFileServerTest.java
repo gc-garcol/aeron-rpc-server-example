@@ -31,7 +31,7 @@ class StaticFileServerTest
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(
             type -> assertThat(type).startsWith("text/html"));
-        assertThat(response.body()).contains("<title>Đấu giá trực tuyến</title>");
+        assertThat(response.body()).contains("<title>Live Auction</title>");
     }
 
     @Test

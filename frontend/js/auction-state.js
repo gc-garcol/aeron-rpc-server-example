@@ -3,7 +3,7 @@
 
 export const FEED_LIMIT = 50;
 const IDENTITY_KEY = 'auction.identity';
-const vnd = new Intl.NumberFormat('vi-VN');
+const vnd = new Intl.NumberFormat('en-US');
 
 export function createState() {
   return { lots: {}, order: [], feed: [], clockOffset: 0 };
@@ -39,10 +39,10 @@ export function applyEvent(state, msg, nowMs) {
       endsAt: msg.endsAt,
       bidCount: msg.bidCount,
     };
-    const extended = msg.extended ? ' (gia hạn thêm thời gian)' : '';
+    const extended = msg.extended ? ' (time extended)' : '';
     return withLot(state, next, {
       at: nowMs, lotId: lot.lotId, kind: 'bid',
-      text: `${msg.leaderName} đặt ${formatVnd(msg.currentPrice)} cho "${lot.name}"${extended}`,
+      text: `${msg.leaderName} bid ${formatVnd(msg.currentPrice)} on "${lot.name}"${extended}`,
     });
   }
   if (msg.type === 'LOT_CLOSED') {
@@ -54,8 +54,8 @@ export function applyEvent(state, msg, nowMs) {
       winningAmount: msg.amount ?? 0,
     };
     const text = msg.winnerId
-      ? `"${lot.name}" đã kết thúc: ${msg.winnerName} thắng với ${formatVnd(msg.amount)}`
-      : `"${lot.name}" đã kết thúc: Không có người thắng`;
+      ? `"${lot.name}" closed: ${msg.winnerName} won at ${formatVnd(msg.amount)}`
+      : `"${lot.name}" closed with no winner`;
     return withLot(state, next, { at: nowMs, lotId: lot.lotId, kind: 'closed', text });
   }
   return state;
@@ -92,29 +92,29 @@ export function formatRemaining(ms) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-/** Vietnamese message for a BID_REJECTED reason or an ERROR code. */
-export function errorMessageVi(code, extra = {}) {
+/** User-facing message for a BID_REJECTED reason or an ERROR code. */
+export function errorMessage(code, extra = {}) {
   switch (code) {
     case 'BID_TOO_LOW':
-      return `Giá quá thấp. Mức tối thiểu hiện tại là ${formatVnd(extra.minNextBid ?? 0)}.`;
+      return `Bid too low. The minimum bid is now ${formatVnd(extra.minNextBid ?? 0)}.`;
     case 'UNKNOWN_LOT':
-      return 'Không tìm thấy món hàng này.';
+      return 'This lot does not exist.';
     case 'LOT_CLOSED':
-      return 'Phiên đấu giá của món này đã kết thúc.';
+      return 'This lot has already closed.';
     case 'ALREADY_LEADING':
-      return 'Bạn đang dẫn đầu rồi, chờ người khác trả giá nhé.';
+      return 'You are already the highest bidder.';
     case 'INVALID_AMOUNT':
-      return 'Số tiền không hợp lệ.';
+      return 'Invalid amount.';
     case 'INVALID_REQUEST':
-      return 'Yêu cầu không hợp lệ.';
+      return 'Invalid request.';
     case 'TIMEOUT':
-      return 'Máy chủ không phản hồi kịp, vui lòng thử lại.';
+      return 'The server did not answer in time, please try again.';
     case 'SERVER_UNAVAILABLE':
-      return 'Máy chủ đấu giá đang tạm thời không kết nối được.';
+      return 'The auction server is temporarily unavailable.';
     case 'SERVER_BUSY':
-      return 'Hệ thống đang quá tải, vui lòng thử lại sau giây lát.';
+      return 'The system is busy, please try again in a moment.';
     default:
-      return 'Có lỗi xảy ra, vui lòng thử lại.';
+      return 'Something went wrong, please try again.';
   }
 }
 
@@ -137,14 +137,14 @@ export function loadOrCreateIdentity(storage, promptFn, randomFn) {
   const suffix = Math.floor(randomFn() * 1e9).toString(36);
   let name = null;
   for (let attempt = 0; attempt < 5 && !name; attempt++) {
-    const answer = promptFn('Tên hiển thị của bạn (tối đa 32 ký tự):');
+    const answer = promptFn('Your display name (up to 32 characters):');
     if (answer === null || answer === undefined) {
       break;
     }
     const trimmed = [...String(answer).trim()].slice(0, 32).join('');
     name = trimmed || null;
   }
-  const identity = { bidderId: `b-${suffix}`, name: name ?? `Khách-${suffix.slice(0, 4)}` };
+  const identity = { bidderId: `b-${suffix}`, name: name ?? `Guest-${suffix.slice(0, 4)}` };
   storage.setItem(IDENTITY_KEY, JSON.stringify(identity));
   return identity;
 }
