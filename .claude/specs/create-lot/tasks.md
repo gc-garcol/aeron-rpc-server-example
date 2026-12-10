@@ -19,12 +19,13 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - Không cần thêm dependency: JUnit, AssertJ, Awaitility, Testcontainers, `node --test` đã có.
   - Done: full suite Java 408 pass, FE 17 pass, 0 skipped (cần `clean` vì class file hỏng trong `target/`)
 
-- [ ] 1. Giao thức: message tạo lot và giới hạn dùng chung
+- [x] 1. Giao thức: message tạo lot và giới hạn dùng chung
   - Tests: TC-1.1, TC-1.2, TC-1.3, TC-1.4, TC-1.5
   - RED: thêm test vào `auction-protocol/src/test/java/com/example/auction/protocol/CodecRoundTripTest.java` và tạo `LotLimitsTest.java`. Lỗi mong đợi: không compile được vì `CreateLotRequestEncoder`, `LotOpenedEncoder`, `RejectReason.OWN_LOT`, `LotSnapshotEncoder.LotsEncoder#sellerId` và `LotLimits` chưa tồn tại (codec là code sinh ra, nên "class không tồn tại" được tính là RED, như task 1 của spec gốc).
   - GREEN: `auction-schema.xml` (version 1, `OWN_LOT`, `LotRejectReason`, seller trong snapshot, message 9–12); `auction-protocol/src/main/java/com/example/auction/protocol/LotLimits.java`.
   - REFACTOR: phần dùng `RejectReason.values()` ở Server/Gateway vẫn compile được (thêm giá trị enum không phá switch hiện có); không đổi hành vi.
   - _Requirements: 1.1–1.5, 2.1, 2.4, 2.7, 2.8, 3.1_
+  - Done: TC-1.1, TC-1.2 không compile (codec chưa sinh) → pass sau khi đổi schema; TC-1.3–1.5 fail trên assertion với stub `LotLimits` trả false → pass; full suite Java 413, FE 17 pass, 0 skipped
 
 - [ ] 2. Server: tạo lot trong `AuctionBook`
 - [ ] 2.1 Tạo lot hợp lệ, cấp id, snapshot

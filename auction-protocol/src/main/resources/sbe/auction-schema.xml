@@ -7,8 +7,8 @@
                    xmlns:xi="http://www.w3.org/2001/XInclude"
                    package="com.example.auction.protocol.sbe"
                    id="1"
-                   version="0"
-                   semanticVersion="0.1"
+                   version="1"
+                   semanticVersion="0.2"
                    description="Live auction RPC messages"
                    byteOrder="littleEndian">
     <types>
@@ -36,6 +36,11 @@
             <validValue name="LOT_CLOSED">3</validValue>
             <validValue name="ALREADY_LEADING">4</validValue>
             <validValue name="BID_TOO_LOW">5</validValue>
+            <validValue name="OWN_LOT" sinceVersion="1">6</validValue>
+        </enum>
+        <enum name="LotRejectReason" encodingType="uint8">
+            <validValue name="INVALID_LOT">1</validValue>
+            <validValue name="TOO_MANY_LOTS">2</validValue>
         </enum>
         <enum name="BooleanType" encodingType="uint8">
             <validValue name="F">0</validValue>
@@ -88,6 +93,8 @@
             <data name="name" id="11" type="varStringEncoding"/>
             <data name="leaderId" id="12" type="varStringEncoding"/>
             <data name="leaderName" id="13" type="varStringEncoding"/>
+            <data name="sellerId" id="14" type="varStringEncoding" sinceVersion="1"/>
+            <data name="sellerName" id="15" type="varStringEncoding" sinceVersion="1"/>
         </group>
     </sbe:message>
 
@@ -107,5 +114,37 @@
         <field name="winningAmount" id="2" type="int64"/>
         <data name="winnerId" id="3" type="varStringEncoding"/>
         <data name="winnerName" id="4" type="varStringEncoding"/>
+    </sbe:message>
+
+    <sbe:message name="CreateLotRequest" id="9" description="Seller opens a new lot (prices in smallest currency unit)"
+                 sinceVersion="1">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="startingPrice" id="2" type="int64"/>
+        <field name="minIncrement" id="3" type="int64"/>
+        <field name="durationMs" id="4" type="int64"/>
+        <data name="sellerId" id="5" type="varStringEncoding"/>
+        <data name="sellerName" id="6" type="varStringEncoding"/>
+        <data name="name" id="7" type="varStringEncoding"/>
+    </sbe:message>
+
+    <sbe:message name="LotCreated" id="10" description="Response: lot created" sinceVersion="1">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="lotId" id="2" type="int32"/>
+        <field name="endsAtMs" id="3" type="int64"/>
+    </sbe:message>
+
+    <sbe:message name="LotRejected" id="11" description="Response: lot not created" sinceVersion="1">
+        <field name="correlationId" id="1" type="int64"/>
+        <field name="reason" id="2" type="LotRejectReason"/>
+    </sbe:message>
+
+    <sbe:message name="LotOpened" id="12" description="Event: a new lot opened" sinceVersion="1">
+        <field name="lotId" id="1" type="int32"/>
+        <field name="startingPrice" id="2" type="int64"/>
+        <field name="minIncrement" id="3" type="int64"/>
+        <field name="endsAtMs" id="4" type="int64"/>
+        <data name="name" id="5" type="varStringEncoding"/>
+        <data name="sellerId" id="6" type="varStringEncoding"/>
+        <data name="sellerName" id="7" type="varStringEncoding"/>
     </sbe:message>
 </sbe:messageSchema>

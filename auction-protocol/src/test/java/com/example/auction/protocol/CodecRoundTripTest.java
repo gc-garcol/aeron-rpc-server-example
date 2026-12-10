@@ -7,6 +7,15 @@ import com.example.auction.protocol.sbe.BidRejectedEncoder;
 import com.example.auction.protocol.sbe.BooleanType;
 import com.example.auction.protocol.sbe.ConnectRequestDecoder;
 import com.example.auction.protocol.sbe.ConnectRequestEncoder;
+import com.example.auction.protocol.sbe.CreateLotRequestDecoder;
+import com.example.auction.protocol.sbe.CreateLotRequestEncoder;
+import com.example.auction.protocol.sbe.LotCreatedDecoder;
+import com.example.auction.protocol.sbe.LotCreatedEncoder;
+import com.example.auction.protocol.sbe.LotOpenedDecoder;
+import com.example.auction.protocol.sbe.LotOpenedEncoder;
+import com.example.auction.protocol.sbe.LotRejectReason;
+import com.example.auction.protocol.sbe.LotRejectedDecoder;
+import com.example.auction.protocol.sbe.LotRejectedEncoder;
 import com.example.auction.protocol.sbe.LotClosedDecoder;
 import com.example.auction.protocol.sbe.LotClosedEncoder;
 import com.example.auction.protocol.sbe.LotSnapshotDecoder;
@@ -155,6 +164,78 @@ class CodecRoundTripTest
         assertThat(closed.winningAmount()).isZero();
         assertThat(closed.winnerId()).isEmpty();
         assertThat(closed.winnerName()).isEmpty();
+    }
+
+    @Test
+    void roundTripsCreateLotMessagesWithVietnameseText()
+    {
+        new CreateLotRequestEncoder().wrapAndApplyHeader(buffer, 0, headerEncoder)
+            .correlationId(11L).startingPrice(1_000_000L).minIncrement(50_000L).durationMs(300_000L)
+            .sellerId("seller-1").sellerName("Trần Thị Ánh 🎨").name("Đồng hồ cổ ⏰");
+        final CreateLotRequestDecoder request =
+            new CreateLotRequestDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder);
+        assertThat(headerDecoder.templateId()).isEqualTo(CreateLotRequestDecoder.TEMPLATE_ID);
+        assertThat(request.correlationId()).isEqualTo(11L);
+        assertThat(request.startingPrice()).isEqualTo(1_000_000L);
+        assertThat(request.minIncrement()).isEqualTo(50_000L);
+        assertThat(request.durationMs()).isEqualTo(300_000L);
+        assertThat(request.sellerId()).isEqualTo("seller-1");
+        assertThat(request.sellerName()).isEqualTo("Trần Thị Ánh 🎨");
+        assertThat(request.name()).isEqualTo("Đồng hồ cổ ⏰");
+
+        new LotCreatedEncoder().wrapAndApplyHeader(buffer, 0, headerEncoder)
+            .correlationId(11L).lotId(4).endsAtMs(1_700_000_300_000L);
+        final LotCreatedDecoder created = new LotCreatedDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder);
+        assertThat(headerDecoder.templateId()).isEqualTo(LotCreatedDecoder.TEMPLATE_ID);
+        assertThat(created.correlationId()).isEqualTo(11L);
+        assertThat(created.lotId()).isEqualTo(4);
+        assertThat(created.endsAtMs()).isEqualTo(1_700_000_300_000L);
+
+        new LotRejectedEncoder().wrapAndApplyHeader(buffer, 0, headerEncoder)
+            .correlationId(12L).reason(LotRejectReason.TOO_MANY_LOTS);
+        final LotRejectedDecoder rejected = new LotRejectedDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder);
+        assertThat(headerDecoder.templateId()).isEqualTo(LotRejectedDecoder.TEMPLATE_ID);
+        assertThat(rejected.correlationId()).isEqualTo(12L);
+        assertThat(rejected.reason()).isEqualTo(LotRejectReason.TOO_MANY_LOTS);
+
+        new LotOpenedEncoder().wrapAndApplyHeader(buffer, 0, headerEncoder)
+            .lotId(4).startingPrice(1_000_000L).minIncrement(50_000L).endsAtMs(1_700_000_300_000L)
+            .name("Đồng hồ cổ ⏰").sellerId("seller-1").sellerName("Trần Thị Ánh 🎨");
+        final LotOpenedDecoder opened = new LotOpenedDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder);
+        assertThat(headerDecoder.templateId()).isEqualTo(LotOpenedDecoder.TEMPLATE_ID);
+        assertThat(opened.lotId()).isEqualTo(4);
+        assertThat(opened.startingPrice()).isEqualTo(1_000_000L);
+        assertThat(opened.minIncrement()).isEqualTo(50_000L);
+        assertThat(opened.endsAtMs()).isEqualTo(1_700_000_300_000L);
+        assertThat(opened.name()).isEqualTo("Đồng hồ cổ ⏰");
+        assertThat(opened.sellerId()).isEqualTo("seller-1");
+        assertThat(opened.sellerName()).isEqualTo("Trần Thị Ánh 🎨");
+    }
+
+    @Test
+    void roundTripsOwnLotReasonAndSnapshotSeller()
+    {
+        new BidRejectedEncoder().wrapAndApplyHeader(buffer, 0, headerEncoder)
+            .correlationId(3L).lotId(4).reason(RejectReason.OWN_LOT).minNextBid(1_000_000L);
+        final BidRejectedDecoder rejected = new BidRejectedDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder);
+        assertThat(rejected.reason()).isEqualTo(RejectReason.OWN_LOT);
+
+        final LotSnapshotEncoder.LotsEncoder lots = new LotSnapshotEncoder()
+            .wrapAndApplyHeader(buffer, 0, headerEncoder).correlationId(5L).serverTimeMs(1L).lotsCount(2);
+        lots.next().lotId(1).startingPrice(100L).currentPrice(100L).minIncrement(10L).endsAtMs(1_000L)
+            .status(LotStatus.OPEN).bidCount(0).name("Lô 1").leaderId("").leaderName("").sellerId("").sellerName("");
+        lots.next().lotId(2).startingPrice(200L).currentPrice(200L).minIncrement(10L).endsAtMs(2_000L)
+            .status(LotStatus.OPEN).bidCount(0).name("Lô 2").leaderId("").leaderName("")
+            .sellerId("seller-1").sellerName("Ánh");
+
+        final List<String> sellers = new ArrayList<>();
+        for (final LotSnapshotDecoder.LotsDecoder lot :
+            new LotSnapshotDecoder().wrapAndApplyHeader(buffer, 0, headerDecoder).lots())
+        {
+            sellers.add(lot.lotId() + ":" + lot.name() + ":" + lot.leaderId() + ":" + lot.leaderName() + ":" +
+                lot.sellerId() + ":" + lot.sellerName());
+        }
+        assertThat(sellers).containsExactly("1:Lô 1::::", "2:Lô 2:::seller-1:Ánh");
     }
 
     @Test
