@@ -4,7 +4,7 @@
 - **Stack:**
   - Java 25 (`release 25`), JDK 25 trên máy dev.
   - Maven 3.9 qua Maven Wrapper (`./mvnw`, tạo ở task 0).
-  - JUnit Jupiter 6.1.3, AssertJ 3.27.7, Mockito 5.x (chỉ để stub `Publication`), Awaitility 4.x, Testcontainers 2.0.5 (`emqx/emqx:5.10.x`).
+  - JUnit Jupiter 6.1.3, AssertJ 3.27.7, Awaitility 4.x, Testcontainers 2.0.5 (`emqx/emqx:5.10.x`).
   - FE: Node 24 `node --test` (không cần npm install).
 - **Quy ước:**
   - Unit test tên `*Test`, chạy bằng Surefire ở phase `test`.
@@ -13,9 +13,9 @@
 - **Focused test command:**
   - Unit: `./mvnw -q -pl <module> -am test -Dtest=<Class>#<method> -Dsurefire.failIfNoSpecifiedTests=false`
   - IT: `./mvnw -q -pl <module> -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=<Class>#<method>`
-  - FE: `node --test frontend/test/`
-- **Full suite command:** `./mvnw verify && node --test frontend/test/`
-- **Baseline:** chưa chạy (project đang trống; task 0 tạo khung và ghi kết quả ở đây).
+  - FE: `node --test 'frontend/test/**/*.test.mjs'`
+- **Full suite command:** `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'`
+- **Baseline (task 0, 2026-12-10):** `./mvnw verify` BUILD SUCCESS, 0 test (4 module rỗng); `node --test` 0 test, exit 0. Lưu ý: `node --test frontend/test/` sẽ fail khi thư mục chưa có file, nên dùng glob có dấu nháy.
 
 ## Test cases
 

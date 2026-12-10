@@ -155,7 +155,7 @@ public interface MessageSink {              // seam: test dùng CapturingSink
     boolean send(DirectBuffer buffer, int offset, int length);
 }
 public final class AeronSender implements MessageSink {
-    AeronSender(Publication pub, IdleStrategy retryIdle, int maxRetries);   // unit test: stub Publication.offer bằng Mockito (mock đúng ranh giới, kết quả offer không xác định)
+    AeronSender(Offerer offerer, IdleStrategy retryIdle, int maxRetries);   // Offerer = (buf, off, len) -> long; production truyền publication::offer, test truyền lambda trả mã kết quả
     // retry khi BACK_PRESSURED / ADMIN_ACTION; trả false khi NOT_CONNECTED, CLOSED, MAX_POSITION_EXCEEDED hoặc hết lượt retry
 }
 ```
