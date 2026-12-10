@@ -152,11 +152,12 @@ Definition of done for every task:
   - _Requirements: 7.3, 6.8_
   - Done: TC-7.4–7.7: 6/6 failed (skeleton: connection refused, frontend not packaged) → pass; StaticFileServer started and closed in GatewayRuntime; jar contains web/ without test/. Full suite 405 tests green
 
-- [ ] 14. Pure FE logic (`auction-state.js`)
+- [x] 14. Pure FE logic (`auction-state.js`)
   - Tests: TC-6.1, TC-6.2, TC-6.3, TC-6.4, TC-6.5, TC-6.6, TC-6.7, TC-6.8, TC-6.9, TC-6.10, TC-6.11
   - RED: `frontend/test/auction-state.test.mjs`. Expected failure: the exported functions are empty skeletons, so assertions fail.
   - GREEN: `frontend/js/auction-state.js` (ES module, no DOM access): `applySnapshot`, `applyEvent`, `suggestedBid`, `remainingMs`, `canBid`, `errorMessageVi`, `formatVnd`, `loadOrCreateIdentity`.
   - _Requirements: 6.1–6.6_
+  - Done: TC-6.1–6.11 (+ formatVnd): 11/12 failed (empty module); TC-6.11 passed against the skeleton (returned state unchanged) → 12/12 pass; mvn verify green (405) + node 12 pass
 
 - [ ] 15. Complete UI and end-to-end flow
   - Tests: TC-7.1, TC-7.2, TC-7.3
