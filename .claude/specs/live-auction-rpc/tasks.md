@@ -75,7 +75,7 @@ Definition of done for every task:
   - _Requirements: 2.4, 3.2, 3.4, 4.2, 4.3, 4.10, 4.11, 4.12_
   - Done: TC-2.7, 2.8, 3.2, 3.4, 4.22–4.27: 9/10 failed (skeleton sent nothing); TC-2.8 (foreign schema) passed against the skeleton because it only asserts nothing happens → all pass; full suite 295 tests green
 
-- [ ] 6. Server configuration, agent and runtime
+- [x] 6. Server configuration, agent and runtime
   - Tests: TC-1.5, TC-1.6, TC-1.7
   - RED: `auction-server/src/test/java/.../ServerConfigTest.java`. Expected failure: the `ServerConfig.from` skeleton returns null/0.
   - GREEN:
@@ -86,6 +86,7 @@ Definition of done for every task:
     - Shade plugin builds `auction-server.jar` with `Main-Class` and `Add-Opens`.
   - Note: `ServerAgent`/`ServerRuntime` are tested at the Aeron level in task 11 (TC-3.1, 3.3, 3.10, 3.13), because the test needs the gateway too, in the `auction-e2e` module.
   - _Requirements: 1.4, 1.5, 3.2, 3.3, 3.6, 4.12_
+  - Done: TC-1.5–1.7 failed (skeleton returned nulls) → pass; ServerAgent/ServerRuntime/ServerMain + shaded auction-server.jar; smoke: jar starts and stops cleanly on SIGTERM; full suite 298 tests green
 
 - [ ] 7. Parse and validate FE commands (JSON)
   - Tests: TC-5.3, TC-5.4, TC-5.12, TC-5.13, TC-5.14, TC-5.15, TC-5.16, TC-5.17, TC-5.18
