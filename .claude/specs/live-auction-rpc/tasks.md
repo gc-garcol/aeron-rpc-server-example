@@ -96,11 +96,12 @@ Definition of done for every task:
   - _Requirements: 5.2, 5.5, 5.6_
   - Done: TC-5.3, 5.4, 5.12–5.18: 20/20 failed (parse returned null) → pass. One test bug fixed (removing the last JSON field left a trailing comma, so the failure was 'invalid JSON' instead of 'missing field'); production code unchanged. Added a check that requestId is kept on error. Full suite 318 tests green
 
-- [ ] 8. Pending request table and timeout
+- [x] 8. Pending request table and timeout
   - Tests: TC-5.20, TC-5.21
   - RED: `auction-gateway/src/test/java/.../core/PendingRequestsTest.java`. Expected failure: `expire` always returns empty.
   - GREEN: `PendingRequests`, `PendingRequest` (`Long2ObjectHashMap` from Agrona, correlation is a sequence counter).
   - _Requirements: 3.4, 5.7_
+  - Done: TC-5.20, 5.21 (+ drainAll) failed (skeleton) → pass; full suite 321 tests green
 
 - [ ] 9. Decode server messages and build JSON for the FE
   - Tests: TC-2.9, TC-5.26, TC-5.10
