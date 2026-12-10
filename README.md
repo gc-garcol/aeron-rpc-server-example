@@ -6,7 +6,7 @@ Port of the [Aeron Cookbook RPC sample](https://github.com/aeron-io/aeron-cookbo
 
 ![Live auction architecture](docs/architecture.svg)
 
-1. A browser tab publishes a JSON command (`PLACE_BID`, `GET_SNAPSHOT`) to `auction/cmd/{bidderId}` over MQTT/WebSocket.
+1. A browser tab publishes a JSON command (`PLACE_BID`, `CREATE_LOT`, `GET_SNAPSHOT`) to `auction/cmd/{bidderId}` over MQTT/WebSocket.
 2. EMQX delivers it to **auction-gateway**, which validates it, assigns a correlation id and sends an SBE request to **auction-server** over Aeron UDP (port 2000).
 3. The server applies it to the auction book on its single agent thread and answers on the return channel (port 2001) that the gateway opened with a `ConnectRequest`, as in the cookbook sample.
 4. The gateway publishes the answer to `auction/reply/{bidderId}` (only the sender sees it). Lot changes go to `auction/events`, which EMQX broadcasts to every open tab.
@@ -64,12 +64,15 @@ The spec (requirements, design, test plan, tasks) lives in `.claude/specs/live-a
 | Check | Reject reason |
 |---|---|
 | `amount <= 0` | `INVALID_AMOUNT` |
-| lot id not configured | `UNKNOWN_LOT` (`minNextBid` = 0) |
+| lot id not known | `UNKNOWN_LOT` (`minNextBid` = 0) |
 | lot closed, or `now >= endsAt` | `LOT_CLOSED` |
+| bidder listed this lot | `OWN_LOT` |
 | bidder is already the leader | `ALREADY_LEADING` |
 | `amount < minNextBid` (starting price if no bid yet, else current price + increment) | `BID_TOO_LOW` |
 
 On accept, the lot takes the new price and leader and `bidCount++`. If `endsAt - now <= antiSnipingMs`, the lot is extended to `now + antiSnipingMs` and `extended = true`. The server then sends **two** messages on the same publication, in order: `BidAccepted` (the answer, with the correlation id) and `LotUpdated` (the event for everyone). A reject sends only `BidRejected`.
+
+**Creating a lot** (`AuctionBook.createLot`). A user can list a lot from the FE while the system runs (`CREATE_LOT`). The gateway checks the input with `LotLimits` from `auction-protocol` (name 1..64 characters, prices 1..10^15, duration 10 s..24 h) and the server checks it again, because it trusts nobody who can send SBE. The server rejects with `INVALID_LOT`, or with `TOO_MANY_LOTS` when `AUCTION_MAX_OPEN_LOTS` lots are already open (or no lot id is left). Otherwise it opens the lot at `now`, with an id above every id it has held, and sends `LotCreated` (the answer) then `LotOpened` (the event for everyone). New lots follow the same bid rules, anti-sniping and closing as configured ones; the seller cannot bid on their own lot.
 
 Unknown `schemaId` or `templateId`, and messages shorter than the 8-byte header, are logged and skipped.
 
@@ -239,6 +242,7 @@ Set environment variables; a system property `-Dauction.x.y` overrides `AUCTION_
 | `AUCTION_STREAM_ID` | `1001` |
 | `AUCTION_LOTS` | 3 sample lots, format `id\|name\|startingPrice\|minIncrement\|durationSeconds;...` |
 | `AUCTION_ANTI_SNIPING_MS` | `10000` |
+| `AUCTION_MAX_OPEN_LOTS` | `50` (open lots allowed when a user lists a new lot) |
 | `AUCTION_MQTT_URL` | `tcp://localhost:1883` |
 | `AUCTION_MQTT_CLIENT_ID` | `auction-gateway` |
 | `AUCTION_REQUEST_TIMEOUT_MS` | `2000` |
@@ -263,10 +267,10 @@ Unit tests are named `*Test` (Surefire). Integration tests over real Aeron UDP a
 
 | Direction | Topic | Payload |
 |---|---|---|
-| FE → gateway | `auction/cmd/{bidderId}` | `{"type":"PLACE_BID","requestId","lotId","amount","bidderName"}`, `{"type":"GET_SNAPSHOT","requestId"}` |
-| gateway → one FE | `auction/reply/{bidderId}` | `BID_ACCEPTED`, `BID_REJECTED` (`reason`, `minNextBid`), `SNAPSHOT`, `ERROR` (`INVALID_REQUEST`, `TIMEOUT`, `SERVER_UNAVAILABLE`, `SERVER_BUSY`) |
-| gateway → all FEs | `auction/events` | `LOT_UPDATED`, `LOT_CLOSED` |
+| FE → gateway | `auction/cmd/{bidderId}` | `{"type":"PLACE_BID","requestId","lotId","amount","bidderName"}`, `{"type":"CREATE_LOT","requestId","name","startingPrice","minIncrement","durationSeconds","sellerName"}`, `{"type":"GET_SNAPSHOT","requestId"}` |
+| gateway → one FE | `auction/reply/{bidderId}` | `BID_ACCEPTED`, `BID_REJECTED` (`reason`, `minNextBid`), `LOT_CREATED` (`lotId`, `endsAt`), `LOT_REJECTED` (`reason`: `INVALID_LOT`, `TOO_MANY_LOTS`), `SNAPSHOT` (each lot has `sellerId`, `sellerName`, empty for configured lots), `ERROR` (`INVALID_REQUEST`, `TIMEOUT`, `SERVER_UNAVAILABLE`, `SERVER_BUSY`) |
+| gateway → all FEs | `auction/events` | `LOT_UPDATED`, `LOT_CLOSED`, `LOT_OPENED` (same fields as a lot in `SNAPSHOT`) |
 
-Between gateway and server, every message is SBE: `ConnectRequest`, `PlaceBidRequest`, `BidAccepted`, `BidRejected`, `SnapshotRequest`, `LotSnapshot`, `LotUpdated`, `LotClosed`.
+Between gateway and server, every message is SBE (schema version 1): `ConnectRequest`, `PlaceBidRequest`, `BidAccepted`, `BidRejected`, `SnapshotRequest`, `LotSnapshot`, `LotUpdated`, `LotClosed`, `CreateLotRequest`, `LotCreated`, `LotRejected`, `LotOpened`. Gateway and server are always deployed at the same version.
 
-Not in scope: authentication (bidderId is self-declared), persistence across server restarts, and multiple gateways.
+Not in scope: authentication (bidderId is self-declared), persistence across server restarts, multiple gateways, and editing or cancelling a listed lot.

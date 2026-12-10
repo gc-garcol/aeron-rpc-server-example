@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Implemented from the spec in `.claude/specs/live-auction-rpc/` (`requirements.md`, `design.md`, `test-plan.md`, `tasks.md`, in Vietnamese); every task is done. New features follow the same `spec` skill flow (test first). Each task gets its own short commit with no co-author line. README.md has the run instructions.
+Implemented from the specs in `.claude/specs/` (`requirements.md`, `design.md`, `test-plan.md`, `tasks.md`, in Vietnamese): `live-auction-rpc` (the base system) and `create-lot` (users list lots from the FE with `CREATE_LOT`). New features follow the same `spec` skill flow (test first). Each task gets its own short commit with no co-author line, prefixed with the spec name and task id (`create-lot/6: ...`). README.md has the run instructions.
 
 `.gitignore` ignores `.claude/`, so spec files have to be committed with `git add -f .claude/specs/...`.
 
@@ -30,6 +30,8 @@ Conventions decided in the design:
 - Agents never block in `doWork`: connection setup is a non-blocking state machine.
 - Correlation ids are `int64`. Money is `int64` (VND).
 - Unknown `templateId` or `schemaId` is logged and skipped.
+- Lot input limits live once in `auction-protocol` `LotLimits` (gateway and server both check); `frontend/js/auction-state.js` copies them as `LOT_LIMITS`.
+- SBE group var data must be read/written in full and in declaration order (e.g. `sellerId`, `sellerName` in `LotSnapshot`), or the next entry decodes at the wrong offset.
 
 ## Toolchain
 
@@ -62,6 +64,7 @@ EXPOSE=1 ./scripts/k8s/up.sh   # gateway + EMQX as LoadBalancer: Docker Desktop 
 ```
 
 Gotchas:
+- `ClassFormatError: Extra bytes at the end of class file` means IntelliJ wrote into `target/` during a Maven run; rerun with `./mvnw clean verify`.
 - Agents must never block in `doWork` (the cookbook's `while (!isConnected())` loops were deliberately removed).
 - The shade plugin uses `outputFile`, so the main artifact stays thin; otherwise `auction-e2e` gets duplicate classes.
 - `HttpClient` against the EMQX REST API needs HTTP/1.1 (h2c upgrade → EOF).
@@ -71,4 +74,4 @@ Gotchas:
 - `kubectl port-forward` binds only to localhost, so Tailscale/LAN clients need `EXPOSE=1` (LoadBalancer Services).
 - `helm test` (GET_SNAPSHOT over mosquitto) is the end-to-end check in the cluster: only a working Aeron link yields `SNAPSHOT`.
 
-Configuration comes from env vars `AUCTION_*` (system property `auction.*` takes precedence). The full table is in `design.md`.
+Configuration comes from env vars `AUCTION_*` (system property `auction.*` takes precedence; `AUCTION_MAX_OPEN_LOTS` → `auction.max.open.lots`). The full table is in README.md.

@@ -108,8 +108,9 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 5.2, 1.1, 1.6, 2.1, 2.7, 3.1_
   - Done: TC-5.2 pass ngay (không có RED, như dự kiến: task 1–8 đã phủ từng phần); làm `newClientReceivesSnapshot` fail vì đếm cứng 3 lot trên server dùng chung → sửa thành kiểm 3 lot cấu hình đứng đầu (ghi trong test-plan); full suite Java 576, FE 26 pass, 0 skipped
 
-- [ ] 11. Final verification
+- [x] 11. Final verification
   - Tests: TC-5.1
   - Full suite `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'`; mọi TC trong test-plan.md có test pass tương ứng (đối chiếu tên method).
   - Cập nhật bảng cấu hình/JSON trong `README.md` và CLAUDE.md (`CREATE_LOT`, `AUCTION_MAX_OPEN_LOTS`), bỏ "tạo lot từ FE" khỏi mục ngoài phạm vi của README nếu có.
   - _Requirements: 5.1_
+  - Done: full suite Java 576 (protocol 64, server 370, gateway 130 + 3 IT, e2e 9 IT), FE 26 pass, 0 skipped; mọi TC trong test-plan có test cùng tên; README + CLAUDE.md cập nhật; 9.2 còn chờ kiểm tra DOM thủ công
