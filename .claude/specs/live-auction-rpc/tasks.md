@@ -67,12 +67,13 @@ Definition of done for every task:
   - _Requirements: 4.2, 4.3, 4.5, 4.8, 4.9, 4.10_
   - Done: TC-4.13, 4.14 failed (endsAt not extended) → pass. TC-4.15–4.20, TC-P1–P3 passed immediately (closeExpired was already complete in task 3: behavior already exists); mutants killed: low-bid → P1, repeated close → P3, leader bid mutating state → P2, extension shortening end → P6. Full suite 285 tests green
 
-- [ ] 5. Server handler: SBE ↔ `AuctionBook`
+- [x] 5. Server handler: SBE ↔ `AuctionBook`
   - Tests: TC-2.7, TC-2.8, TC-3.2, TC-3.4, TC-4.22, TC-4.23, TC-4.24, TC-4.25, TC-4.26, TC-4.27
   - RED: `auction-server/src/test/java/.../transport/ServerMessageHandlerTest.java` using `CapturingSink` (test fixture) and `CachedEpochClock`. Expected failure: the `onMessage` skeleton does nothing, so the sink receives 0 messages.
   - GREEN: `ServerMessageHandler`, `ConnectionListener`, `ServerAdapter` (`FragmentHandler` delegating to the handler).
   - REFACTOR: dispatch with `switch` on `templateId`; reuse encoders/buffer (no per-message allocation).
   - _Requirements: 2.4, 3.2, 3.4, 4.2, 4.3, 4.10, 4.11, 4.12_
+  - Done: TC-2.7, 2.8, 3.2, 3.4, 4.22–4.27: 9/10 failed (skeleton sent nothing); TC-2.8 (foreign schema) passed against the skeleton because it only asserts nothing happens → all pass; full suite 295 tests green
 
 - [ ] 6. Server configuration, agent and runtime
   - Tests: TC-1.5, TC-1.6, TC-1.7
