@@ -30,6 +30,8 @@ for image in ${PRELOAD_IMAGES:-emqx/emqx:5.10.6 eclipse-mosquitto:2.0.20}; do
 done
 
 log "fetching chart dependencies (EMQX)"
+# dependency build only resolves repositories known to the local Helm config.
+helm repo add --force-update emqx https://repos.emqx.io/charts >/dev/null
 hc dependency build "$CHART" >/dev/null
 
 log "installing release $RELEASE"

@@ -53,6 +53,7 @@ Script settings (environment variables): `RELEASE` (default `live-auction`), `NA
 ## Using Helm directly
 
 ```bash
+helm repo add emqx https://repos.emqx.io/charts   # once; dependency build needs the repo
 helm dependency build deploy/helm/live-auction
 helm upgrade --install live-auction deploy/helm/live-auction -n live-auction --create-namespace \
   --set imageTag=<tag already loaded into the nodes>
