@@ -7,7 +7,7 @@
   - IT: `./mvnw -q -pl auction-e2e -am verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Dit.test=AuctionE2EIT`
   - FE: `node --test 'frontend/test/**/*.test.mjs'`
 - Full suite: `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'` (cần Docker cho Testcontainers)
-- Baseline: not run yet (task 0)
+- Baseline (2026-12-10, `./mvnw clean verify` + node): Java 408 pass (protocol 59, server 239, gateway 99 unit + 3 IT, e2e 8 IT), FE 17 pass, 0 skipped. Lần chạy đầu không `clean` lỗi `ClassFormatError` do class file hỏng trong `target/`; `clean` sửa được.
 
 ## Test cases
 

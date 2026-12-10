@@ -14,9 +14,10 @@ Definition of done for every task:
 
 Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
 
-- [ ] 0. Establish the test baseline
+- [x] 0. Establish the test baseline
   - Chạy full suite (Docker đang chạy cho Testcontainers), ghi kết quả vào mục Baseline của test-plan.md.
   - Không cần thêm dependency: JUnit, AssertJ, Awaitility, Testcontainers, `node --test` đã có.
+  - Done: full suite Java 408 pass, FE 17 pass, 0 skipped (cần `clean` vì class file hỏng trong `target/`)
 
 - [ ] 1. Giao thức: message tạo lot và giới hạn dùng chung
   - Tests: TC-1.1, TC-1.2, TC-1.3, TC-1.4, TC-1.5
