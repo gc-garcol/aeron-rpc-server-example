@@ -141,6 +141,21 @@ public final class GatewayBridge implements ServerMessageListener
         mqtt.publish(EVENTS_TOPIC, ReplyJson.lotClosed(lotId, winningAmount, winnerId, winnerName));
     }
 
+    @Override
+    public void onLotCreated(final long correlationId, final int lotId, final long endsAtMs)
+    {
+    }
+
+    @Override
+    public void onLotRejected(final long correlationId, final String reason)
+    {
+    }
+
+    @Override
+    public void onLotOpened(final LotState lot)
+    {
+    }
+
     private Optional<PendingRequest> complete(final long correlationId)
     {
         final Optional<PendingRequest> request = pending.complete(correlationId);

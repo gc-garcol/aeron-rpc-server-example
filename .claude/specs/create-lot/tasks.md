@@ -73,11 +73,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 1.1–1.5, 1.8_
   - Done: TC-1.6–1.11, TC-1.12, TC-1.16 fail ("unknown type 'CREATE_LOT'" → INVALID_REQUEST) → pass; TC-1.13 pass ngay qua luồng lỗi chung (như ghi chú); tách `displayName`; full suite Java 567, FE 17 pass, 0 skipped
 
-- [ ] 7. Gateway: decode message mới và JSON cho FE
+- [x] 7. Gateway: decode message mới và JSON cho FE
   - Tests: TC-3.2, TC-3.3, TC-3.4, TC-3.5
   - RED: `ReplyJsonTest`, `GatewayAdapterTest`. Lỗi mong đợi: `ReplyJson#lotOpened/lotCreated/lotRejected`, `ServerMessageListener#onLotCreated/...` và `LotState#sellerId` chưa có (compile); adapter bỏ qua template 10–12.
   - GREEN: `LotState` thêm seller; `ServerMessageListener` thêm 3 hàm; `GatewayAdapter` decode; `ReplyJson` thêm 3 payload và `writeLot` dùng chung với snapshot. `GatewayBridge` cài 3 hàm mới rỗng để compile; task 8 làm thật.
   - _Requirements: 1.6, 1.7, 2.8, 3.1_
+  - Done: TC-3.2–3.5 không compile → stub: fail trên assertion ("ignoring unknown templateId 10/11/12", JSON `{}`) → pass; `writeLot` dùng chung cho snapshot và LOT_OPENED; bỏ đoạn skip seller tạm của task 5; full suite Java 571, FE 17 pass, 0 skipped
 
 - [ ] 8. Gateway: trả kết quả tạo lot và broadcast `LOT_OPENED`
   - Tests: TC-1.14, TC-1.15, TC-1.17, TC-3.1

@@ -49,20 +49,53 @@ public final class ReplyJson
         final ArrayNode array = node.putArray("lots");
         for (final LotState lot : lots)
         {
-            final ObjectNode item = array.addObject();
-            item.put("lotId", lot.lotId());
-            item.put("name", lot.name());
-            item.put("startingPrice", lot.startingPrice());
-            item.put("currentPrice", lot.currentPrice());
-            item.put("minIncrement", lot.minIncrement());
-            item.put("minNextBid", lot.minNextBid());
-            item.put("leaderId", lot.leaderId());
-            item.put("leaderName", lot.leaderName());
-            item.put("endsAt", lot.endsAtMs());
-            item.put("status", lot.status());
-            item.put("bidCount", lot.bidCount());
+            writeLot(array.addObject(), lot);
         }
         return write(node);
+    }
+
+    public static String lotCreated(final String requestId, final int lotId, final long endsAtMs)
+    {
+        final ObjectNode node = typed("LOT_CREATED");
+        node.put("requestId", requestId);
+        node.put("lotId", lotId);
+        node.put("endsAt", endsAtMs);
+        return write(node);
+    }
+
+    public static String lotRejected(final String requestId, final String reason)
+    {
+        final ObjectNode node = typed("LOT_REJECTED");
+        node.put("requestId", requestId);
+        node.put("reason", reason);
+        return write(node);
+    }
+
+    /**
+     * Same fields as one lot of {@link #snapshot}, so the FE handles both the same way.
+     */
+    public static String lotOpened(final LotState lot)
+    {
+        final ObjectNode node = typed("LOT_OPENED");
+        writeLot(node, lot);
+        return write(node);
+    }
+
+    private static void writeLot(final ObjectNode item, final LotState lot)
+    {
+        item.put("lotId", lot.lotId());
+        item.put("name", lot.name());
+        item.put("startingPrice", lot.startingPrice());
+        item.put("currentPrice", lot.currentPrice());
+        item.put("minIncrement", lot.minIncrement());
+        item.put("minNextBid", lot.minNextBid());
+        item.put("leaderId", lot.leaderId());
+        item.put("leaderName", lot.leaderName());
+        item.put("endsAt", lot.endsAtMs());
+        item.put("status", lot.status());
+        item.put("bidCount", lot.bidCount());
+        item.put("sellerId", lot.sellerId());
+        item.put("sellerName", lot.sellerName());
     }
 
     public static String error(final String requestId, final String code, final String message)

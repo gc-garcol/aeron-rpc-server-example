@@ -7,6 +7,10 @@ import com.example.auction.protocol.sbe.BidAcceptedEncoder;
 import com.example.auction.protocol.sbe.BidRejectedEncoder;
 import com.example.auction.protocol.sbe.BooleanType;
 import com.example.auction.protocol.sbe.LotClosedEncoder;
+import com.example.auction.protocol.sbe.LotCreatedEncoder;
+import com.example.auction.protocol.sbe.LotOpenedEncoder;
+import com.example.auction.protocol.sbe.LotRejectReason;
+import com.example.auction.protocol.sbe.LotRejectedEncoder;
 import com.example.auction.protocol.sbe.LotSnapshotEncoder;
 import com.example.auction.protocol.sbe.LotStatus;
 import com.example.auction.protocol.sbe.LotUpdatedEncoder;
@@ -72,6 +76,43 @@ class GatewayAdapterTest
         assertThat(calls).containsExactly("accepted 1 2 300 400");
     }
 
+    @Test
+    void decodesCreateLotResponsesAndLotOpened()
+    {
+        deliver(new LotCreatedEncoder().wrapAndApplyHeader(buffer, 0, header)
+            .correlationId(11L).lotId(4).endsAtMs(67_000L).encodedLength());
+        deliver(new LotRejectedEncoder().wrapAndApplyHeader(buffer, 0, header)
+            .correlationId(12L).reason(LotRejectReason.TOO_MANY_LOTS).encodedLength());
+        deliver(new LotOpenedEncoder().wrapAndApplyHeader(buffer, 0, header)
+            .lotId(4).startingPrice(200_000L).minIncrement(20_000L).endsAtMs(67_000L)
+            .name("Bình gốm").sellerId("seller-1").sellerName("Ánh").encodedLength());
+
+        assertThat(calls).containsExactly(
+            "created 11 4 67000",
+            "lotRejected 12 TOO_MANY_LOTS",
+            new LotState(4, "Bình gốm", 200_000L, 200_000L, 20_000L, 200_000L, 67_000L, "OPEN", 0, "", "",
+                "seller-1", "Ánh"));
+    }
+
+    @Test
+    void decodesSnapshotSeller()
+    {
+        final LotSnapshotEncoder snapshot = new LotSnapshotEncoder().wrapAndApplyHeader(buffer, 0, header)
+            .correlationId(6L).serverTimeMs(999L);
+        snapshot.lotsCount(2)
+            .next().lotId(1).startingPrice(100L).currentPrice(100L).minIncrement(10L).endsAtMs(1000L)
+            .status(LotStatus.OPEN).bidCount(0).name("Lô 1").leaderId("").leaderName("")
+            .sellerId("").sellerName("")
+            .next().lotId(4).startingPrice(200L).currentPrice(200L).minIncrement(50L).endsAtMs(2000L)
+            .status(LotStatus.OPEN).bidCount(0).name("Bình").leaderId("").leaderName("")
+            .sellerId("seller-1").sellerName("Ánh");
+        deliver(snapshot.encodedLength());
+
+        assertThat(calls).containsExactly(List.of(6L, 999L, List.of(
+            new LotState(1, "Lô 1", 100L, 100L, 10L, 100L, 1000L, "OPEN", 0, "", "", "", ""),
+            new LotState(4, "Bình", 200L, 200L, 50L, 200L, 2000L, "OPEN", 0, "", "", "seller-1", "Ánh"))));
+    }
+
     private void deliver(final int bodyLength)
     {
         adapter.onFragment(buffer, 0, MessageHeaderEncoder.ENCODED_LENGTH + bodyLength, null);
@@ -108,6 +149,24 @@ class GatewayAdapterTest
             final String winnerName)
         {
             calls.add("closed " + lotId + " " + winningAmount + " " + winnerId + " " + winnerName);
+        }
+
+        @Override
+        public void onLotCreated(final long correlationId, final int lotId, final long endsAtMs)
+        {
+            calls.add("created " + correlationId + " " + lotId + " " + endsAtMs);
+        }
+
+        @Override
+        public void onLotRejected(final long correlationId, final String reason)
+        {
+            calls.add("lotRejected " + correlationId + " " + reason);
+        }
+
+        @Override
+        public void onLotOpened(final LotState lot)
+        {
+            calls.add(lot);
         }
     }
 }

@@ -16,4 +16,10 @@ public interface ServerMessageListener
     void onLotUpdated(LotUpdate update);
 
     void onLotClosed(int lotId, long winningAmount, String winnerId, String winnerName);
+
+    void onLotCreated(long correlationId, int lotId, long endsAtMs);
+
+    void onLotRejected(long correlationId, String reason);
+
+    void onLotOpened(LotState lot);
 }

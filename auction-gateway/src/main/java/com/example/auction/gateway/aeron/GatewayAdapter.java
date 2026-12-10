@@ -7,6 +7,10 @@ import com.example.auction.protocol.sbe.BidAcceptedDecoder;
 import com.example.auction.protocol.sbe.BidRejectedDecoder;
 import com.example.auction.protocol.sbe.BooleanType;
 import com.example.auction.protocol.sbe.LotClosedDecoder;
+import com.example.auction.protocol.sbe.LotCreatedDecoder;
+import com.example.auction.protocol.sbe.LotOpenedDecoder;
+import com.example.auction.protocol.sbe.LotRejectReason;
+import com.example.auction.protocol.sbe.LotRejectedDecoder;
 import com.example.auction.protocol.sbe.LotSnapshotDecoder;
 import com.example.auction.protocol.sbe.LotUpdatedDecoder;
 import com.example.auction.protocol.sbe.MessageHeaderDecoder;
@@ -34,6 +38,9 @@ public final class GatewayAdapter implements FragmentHandler
     private final LotSnapshotDecoder lotSnapshot = new LotSnapshotDecoder();
     private final LotUpdatedDecoder lotUpdated = new LotUpdatedDecoder();
     private final LotClosedDecoder lotClosed = new LotClosedDecoder();
+    private final LotCreatedDecoder lotCreated = new LotCreatedDecoder();
+    private final LotRejectedDecoder lotRejected = new LotRejectedDecoder();
+    private final LotOpenedDecoder lotOpened = new LotOpenedDecoder();
 
     public GatewayAdapter(final ServerMessageListener listener)
     {
@@ -61,6 +68,9 @@ public final class GatewayAdapter implements FragmentHandler
             case LotSnapshotDecoder.TEMPLATE_ID -> onSnapshot(buffer, offset);
             case LotUpdatedDecoder.TEMPLATE_ID -> onLotUpdated(buffer, offset);
             case LotClosedDecoder.TEMPLATE_ID -> onLotClosed(buffer, offset);
+            case LotCreatedDecoder.TEMPLATE_ID -> onLotCreated(buffer, offset);
+            case LotRejectedDecoder.TEMPLATE_ID -> onLotRejected(buffer, offset);
+            case LotOpenedDecoder.TEMPLATE_ID -> onLotOpened(buffer, offset);
             default -> LOG.warn("ignoring unknown templateId {}", header.templateId());
         }
     }
@@ -95,11 +105,14 @@ public final class GatewayAdapter implements FragmentHandler
             final String status = lot.status().name();
             final int bidCount = lot.bidCount();
             final long minNextBid = bidCount == 0 ? startingPrice : currentPrice + minIncrement;
-            lots.add(new LotState(lotId, lot.name(), startingPrice, currentPrice, minIncrement, minNextBid, endsAtMs,
-                status, bidCount, lot.leaderId(), lot.leaderName()));
-            // Var data must be read in full and in order, or the next group entry is decoded at the wrong offset.
-            lot.skipSellerId();
-            lot.skipSellerName();
+            // Var data must be read in full and in declaration order.
+            final String name = lot.name();
+            final String leaderId = lot.leaderId();
+            final String leaderName = lot.leaderName();
+            final String sellerId = lot.sellerId();
+            final String sellerName = lot.sellerName();
+            lots.add(new LotState(lotId, name, startingPrice, currentPrice, minIncrement, minNextBid, endsAtMs,
+                status, bidCount, leaderId, leaderName, sellerId, sellerName));
         }
         listener.onSnapshot(correlationId, serverTimeMs, lots);
     }
@@ -124,5 +137,36 @@ public final class GatewayAdapter implements FragmentHandler
         final int lotId = lotClosed.lotId();
         final long winningAmount = lotClosed.winningAmount();
         listener.onLotClosed(lotId, winningAmount, lotClosed.winnerId(), lotClosed.winnerName());
+    }
+
+    private void onLotCreated(final DirectBuffer buffer, final int offset)
+    {
+        lotCreated.wrapAndApplyHeader(buffer, offset, header);
+        listener.onLotCreated(lotCreated.correlationId(), lotCreated.lotId(), lotCreated.endsAtMs());
+    }
+
+    private void onLotRejected(final DirectBuffer buffer, final int offset)
+    {
+        lotRejected.wrapAndApplyHeader(buffer, offset, header);
+        final LotRejectReason reason = lotRejected.reason();
+        listener.onLotRejected(
+            lotRejected.correlationId(), reason == LotRejectReason.NULL_VAL ? "UNKNOWN" : reason.name());
+    }
+
+    /**
+     * A new lot has no bids: current price and next minimum are the starting price.
+     */
+    private void onLotOpened(final DirectBuffer buffer, final int offset)
+    {
+        lotOpened.wrapAndApplyHeader(buffer, offset, header);
+        final int lotId = lotOpened.lotId();
+        final long startingPrice = lotOpened.startingPrice();
+        final long minIncrement = lotOpened.minIncrement();
+        final long endsAtMs = lotOpened.endsAtMs();
+        final String name = lotOpened.name();
+        final String sellerId = lotOpened.sellerId();
+        final String sellerName = lotOpened.sellerName();
+        listener.onLotOpened(new LotState(lotId, name, startingPrice, startingPrice, minIncrement, startingPrice,
+            endsAtMs, "OPEN", 0, "", "", sellerId, sellerName));
     }
 }
