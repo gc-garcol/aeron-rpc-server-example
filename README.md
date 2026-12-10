@@ -217,6 +217,21 @@ java -jar auction-gateway/target/auction-gateway.jar    # terminal 2
 
 Open `http://localhost:8080` in two tabs. Use two different origins (for example `localhost` and `127.0.0.1`) or a private window, so the tabs get different names. Ctrl+C stops each process cleanly.
 
+### From IntelliJ IDEA
+
+1. **SDK**: *File → Project Structure → Project*, set *SDK* to a JDK 25 and *Language level* to 25.
+2. **Generated sources**: the SBE codecs only exist after a Maven build. Run `./mvnw generate-sources` (or *Maven tool window → Generate Sources and Update Folders*) once, and again after changing `auction-schema.xml`.
+3. **Run configurations**: create an *Application* configuration for `com.example.auction.server.ServerMain` (module `auction-server`) and one for `com.example.auction.gateway.GatewayMain` (module `auction-gateway`). The *VM options* field is hidden by default: click *Modify options → Add VM options*, then paste:
+
+   ```
+   --add-opens java.base/jdk.internal.misc=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED
+   ```
+
+   `AUCTION_*` variables go in *Environment variables* of the same dialog (or `-Dauction.x.y=...` in *VM options*).
+4. **Tests**: IntelliJ reuses the Surefire `argLine` for JUnit runs when *Settings → Build, Execution, Deployment → Build Tools → Maven → Running Tests → argLine* is ticked (the default). If a test fails with `InaccessibleObjectException` or an `Unsafe` warning, put the same flags in *Run → Edit Configurations → Edit configuration templates → JUnit → VM options*, so every new test run gets them.
+
+Without these flags Agrona fails at startup with `InaccessibleObjectException` (`--add-opens`), and Java 25 prints `sun.misc.Unsafe` / native-access warnings. If a run fails with `ClassFormatError: Extra bytes at the end of class file`, IntelliJ and Maven wrote into `target/` at the same time: run `./mvnw clean verify`.
+
 ### On Kubernetes (Docker Desktop / kind)
 
 The Helm chart `deploy/helm/live-auction` installs the server, the gateway and EMQX (official EMQX chart) into the `live-auction` namespace:
