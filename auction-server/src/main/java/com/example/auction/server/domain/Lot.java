@@ -71,6 +71,6 @@ final class Lot
     LotView view()
     {
         return new LotView(spec.lotId(), spec.name(), spec.startingPrice(), currentPrice, spec.minIncrement(),
-            endsAtMs, status, bidCount, leaderId, leaderName);
+            endsAtMs, status, bidCount, leaderId, leaderName, spec.sellerId(), spec.sellerName());
     }
 }

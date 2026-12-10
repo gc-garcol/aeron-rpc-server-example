@@ -3,6 +3,7 @@ package com.example.auction.server.domain;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ class AuctionBookPropertyTest
         new LotSpec(2, "Lô 2", 200_000L, 10_000L, 90_000L),
         new LotSpec(3, "Lô 3", 5_000L, 1_000L, 30_000L));
     private static final long WINDOW = 10_000L;
+    private static final String[] SELLERS = {"s1", "s2", "s3"};
 
     static LongStream seeds()
     {
@@ -145,6 +147,75 @@ class AuctionBookPropertyTest
                 }
             }
         }
+    }
+
+    @ParameterizedTest
+    @MethodSource("createSeeds")
+    void createdLotIdsAreUniqueIncreasingAndAboveConfigured(final long seed)
+    {
+        final Random random = new Random(seed);
+        final AuctionBook book = new AuctionBook(SPECS, 0L, WINDOW);
+        final List<Integer> createdIds = new ArrayList<>();
+        long now = 0;
+
+        for (int i = 0; i < 300; i++)
+        {
+            now += random.nextInt(2_000);
+            switch (random.nextInt(3))
+            {
+                case 0 ->
+                {
+                    if (randomCreate(random, book, now) instanceof CreateOutcome.Created created)
+                    {
+                        createdIds.add(created.lot().lotId());
+                    }
+                }
+                case 1 -> randomBid(random, book, now);
+                default -> book.closeExpired(now);
+            }
+        }
+
+        assertThat(createdIds).isNotEmpty().allSatisfy(id -> assertThat(id).isGreaterThan(3));
+        assertThat(createdIds).isSortedAccordingTo(Integer::compare).doesNotHaveDuplicates();
+    }
+
+    static LongStream createSeeds()
+    {
+        return LongStream.range(0, 20);
+    }
+
+    /**
+     * A create request that is valid most of the time and otherwise breaks one rule.
+     */
+    private static CreateOutcome randomCreate(final Random random, final AuctionBook book, final long now)
+    {
+        final String seller = SELLERS[random.nextInt(SELLERS.length)];
+        String name = "Lô mới " + random.nextInt(1000);
+        long startingPrice = 1_000L + random.nextInt(1_000_000);
+        long minIncrement = 100L + random.nextInt(10_000);
+        long durationMs = 1_000L * (10 + random.nextInt(120));
+        switch (random.nextInt(8))
+        {
+            case 0 -> name = random.nextBoolean() ? " " : "x".repeat(65);
+            case 1 -> startingPrice = -random.nextInt(2);
+            case 2 -> minIncrement = 0L;
+            case 3 -> durationMs = random.nextBoolean() ? 9_999L : 10_500L;
+            default ->
+            {
+            }
+        }
+        return book.createLot(name, startingPrice, minIncrement, durationMs, seller, "Seller " + seller, now);
+    }
+
+    /**
+     * A bid at the minimum on a random known lot, from a bidder that may be one of the sellers.
+     */
+    private static BidOutcome randomBid(final Random random, final AuctionBook book, final long now)
+    {
+        final List<LotView> lots = book.snapshot();
+        final LotView lot = lots.get(random.nextInt(lots.size()));
+        final String bidder = SELLERS[random.nextInt(SELLERS.length)];
+        return book.placeBid(lot.lotId(), bidder, "n", lot.minNextBid(), now);
     }
 
     private static LotView view(final AuctionBook book, final int lotId)

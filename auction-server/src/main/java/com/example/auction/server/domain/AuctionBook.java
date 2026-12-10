@@ -14,6 +14,7 @@ public final class AuctionBook
 {
     private final Map<Integer, Lot> lots = new LinkedHashMap<>();
     private final long antiSnipingMs;
+    private int nextLotId = 1;
 
     public AuctionBook(final List<LotSpec> specs, final long startEpochMs, final long antiSnipingMs)
     {
@@ -21,6 +22,7 @@ public final class AuctionBook
         for (final LotSpec spec : specs)
         {
             lots.put(spec.lotId(), new Lot(spec, startEpochMs));
+            nextLotId = Math.max(nextLotId, spec.lotId() + 1);
         }
     }
 
@@ -61,6 +63,26 @@ public final class AuctionBook
             lot.extendTo(Math.max(lot.endsAtMs(), nowMs + antiSnipingMs));
         }
         return new BidOutcome.Accepted(lot.view(), extended);
+    }
+
+    /**
+     * Opens a new lot at {@code nowMs}. Its id is above every id this book has ever held.
+     */
+    public CreateOutcome createLot(
+        final String name,
+        final long startingPrice,
+        final long minIncrement,
+        final long durationMs,
+        final String sellerId,
+        final String sellerName,
+        final long nowMs)
+    {
+        final LotSpec spec = new LotSpec(
+            nextLotId, name, startingPrice, minIncrement, durationMs, sellerId, sellerName);
+        final Lot lot = new Lot(spec, nowMs);
+        lots.put(spec.lotId(), lot);
+        nextLotId++;
+        return new CreateOutcome.Created(lot.view());
     }
 
     public List<LotView> snapshot()

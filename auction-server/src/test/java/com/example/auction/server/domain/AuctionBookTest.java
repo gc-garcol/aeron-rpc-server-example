@@ -238,4 +238,74 @@ class AuctionBookTest
         assertThat(book.closeExpired(DURATION + 1)).isEmpty();
         assertThat(book.closeExpired(599_999L)).isEmpty();
     }
+
+    @Test
+    void createdLotIsOpenAtStartingPriceAndEndsAfterDuration()
+    {
+        final long now = 42_000L;
+
+        final CreateOutcome outcome = book.createLot("Đồng hồ", 1_000_000L, 50_000L, 300_000L, "s1", "An", now);
+
+        assertThat(outcome).isInstanceOf(CreateOutcome.Created.class);
+        final LotView lot = ((CreateOutcome.Created)outcome).lot();
+        assertThat(lot.name()).isEqualTo("Đồng hồ");
+        assertThat(lot.status()).isEqualTo(LotStatus.OPEN);
+        assertThat(lot.startingPrice()).isEqualTo(1_000_000L);
+        assertThat(lot.currentPrice()).isEqualTo(1_000_000L);
+        assertThat(lot.minIncrement()).isEqualTo(50_000L);
+        assertThat(lot.minNextBid()).isEqualTo(1_000_000L);
+        assertThat(lot.hasLeader()).isFalse();
+        assertThat(lot.leaderId()).isEmpty();
+        assertThat(lot.bidCount()).isZero();
+        assertThat(lot.endsAtMs()).isEqualTo(now + 300_000L);
+        assertThat(lot.sellerId()).isEqualTo("s1");
+        assertThat(lot.sellerName()).isEqualTo("An");
+        assertThat(book.snapshot()).contains(lot);
+    }
+
+    @Test
+    void createdLotIdIsAboveEveryConfiguredId()
+    {
+        final AuctionBook configured = new AuctionBook(
+            List.of(new LotSpec(7, "Bảy", START, INCREMENT, DURATION), new LotSpec(3, "Ba", START, INCREMENT, DURATION)),
+            0L, WINDOW);
+
+        final CreateOutcome first = configured.createLot("Mới 1", START, INCREMENT, DURATION, "s1", "An", 1_000L);
+        final CreateOutcome second = configured.createLot("Mới 2", START, INCREMENT, DURATION, "s2", "Bình", 2_000L);
+
+        assertThat(((CreateOutcome.Created)first).lot().lotId()).isEqualTo(8);
+        assertThat(((CreateOutcome.Created)second).lot().lotId()).isEqualTo(9);
+    }
+
+    @Test
+    void closedLotIdsAreNeverReused()
+    {
+        final AuctionBook configured = new AuctionBook(
+            List.of(new LotSpec(7, "Bảy", START, INCREMENT, DURATION)), 0L, WINDOW);
+        final CreateOutcome first = configured.createLot("Mới 1", START, INCREMENT, 10_000L, "s1", "An", 1_000L);
+        assertThat(((CreateOutcome.Created)first).lot().lotId()).isEqualTo(8);
+        assertThat(configured.closeExpired(11_000L)).extracting(LotView::lotId).containsExactly(8);
+
+        final CreateOutcome second = configured.createLot("Mới 2", START, INCREMENT, DURATION, "s1", "An", 12_000L);
+
+        assertThat(((CreateOutcome.Created)second).lot().lotId()).isEqualTo(9);
+    }
+
+    @Test
+    void snapshotListsCreatedLotAfterConfiguredOnesWithSeller()
+    {
+        final AuctionBook configured = new AuctionBook(
+            List.of(new LotSpec(1, "Một", START, INCREMENT, DURATION),
+                new LotSpec(2, "Hai", START, INCREMENT, DURATION),
+                new LotSpec(3, "Ba", START, INCREMENT, DURATION)),
+            0L, WINDOW);
+
+        configured.createLot("Bốn", 2_000L, 100L, 60_000L, "s1", "An", 5_000L);
+
+        assertThat(configured.snapshot()).containsExactly(
+            new LotView(1, "Một", START, START, INCREMENT, DURATION, LotStatus.OPEN, 0, "", "", "", ""),
+            new LotView(2, "Hai", START, START, INCREMENT, DURATION, LotStatus.OPEN, 0, "", "", "", ""),
+            new LotView(3, "Ba", START, START, INCREMENT, DURATION, LotStatus.OPEN, 0, "", "", "", ""),
+            new LotView(4, "Bốn", 2_000L, 2_000L, 100L, 65_000L, LotStatus.OPEN, 0, "", "", "s1", "An"));
+    }
 }

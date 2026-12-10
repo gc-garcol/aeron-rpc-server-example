@@ -28,12 +28,13 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - Done: TC-1.1, TC-1.2 không compile (codec chưa sinh) → pass sau khi đổi schema; TC-1.3–1.5 fail trên assertion với stub `LotLimits` trả false → pass; full suite Java 413, FE 17 pass, 0 skipped
 
 - [ ] 2. Server: tạo lot trong `AuctionBook`
-- [ ] 2.1 Tạo lot hợp lệ, cấp id, snapshot
+- [x] 2.1 Tạo lot hợp lệ, cấp id, snapshot
   - Tests: TC-2.1, TC-2.2, TC-2.3, TC-2.13, TC-P1
   - RED: `AuctionBookTest`, `AuctionBookPropertyTest`. Lỗi mong đợi: không compile được vì `AuctionBook#createLot`, `CreateOutcome`, `LotView#sellerId` chưa có.
   - GREEN: `LotSpec` + `LotView` thêm seller (giữ constructor 5 tham số); `CreateOutcome`; `AuctionBook#createLot` với `nextLotId`.
   - REFACTOR: generator chung cho chuỗi thao tác ngẫu nhiên trong property test, để task 2.2–3 dùng lại.
   - _Requirements: 2.1, 2.2, 2.8_
+  - Done: TC-2.1, 2.2, 2.3, 2.13, TC-P1 (20 seed) fail trên assertion/NPE với stub `createLot` trả null → pass; full suite Java 437, FE 17 pass, 0 skipped
 - [ ] 2.2 Từ chối lot sai và giới hạn số lot đang mở
   - Tests: TC-2.4, TC-2.5, TC-2.6, TC-2.7, TC-2.8, TC-P2, TC-P3
   - RED: lỗi mong đợi: `createLot` trả `Created` cho input sai và khi vượt giới hạn (assertion fail); constructor 4 tham số chưa có (compile).
