@@ -141,6 +141,7 @@
 
 - TC-5.3 (task 4): tên property là `auction.max.open.lots`, không phải `auction.maxOpenLots`. `Settings.propertyName` suy ra tên property từ tên env (`AUCTION_MAX_OPEN_LOTS` → `auction.max.open.lots`), và req 5.3 yêu cầu theo quy ước hiện có.
 - Task 5: `ServerMessageHandlerTest#snapshotRequestRepliesWithAllLots` và fixture của `GatewayAdapterTest#decodesEveryServerMessageToListener` được sửa để đọc/ghi thêm `sellerId`/`sellerName`. SBE bắt buộc đọc/ghi đủ var data của mỗi phần tử group theo thứ tự; nếu thiếu, phần tử kế tiếp bị decode lệch (`Unknown value: 192`). Ý định của hai test giữ nguyên. Cùng lỗi đó làm `AeronRpcIT`/`AuctionE2EIT` fail (`SNAPSHOT` → `ERROR`), nên task 5 cho `GatewayAdapter` đọc bỏ qua hai field seller; task 7 ánh xạ chúng vào `LotState`.
+- Task 10: `AuctionE2EIT#newClientReceivesSnapshot` kiểm `lots` có đúng 3 phần tử; các test trong class dùng chung một server, nên sau TC-5.2 snapshot có thêm lot vừa tạo (thứ tự chạy test không cố định). Đổi thành: snapshot bắt đầu bằng 3 lot cấu hình theo thứ tự.
 
 ## Not automated
 

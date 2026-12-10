@@ -101,11 +101,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 4.1, 4.3, 4.4, 4.5, 4.6_
   - Đang chờ: code xong; kiểm tra ở mức MQTT trên stack local (EMQX + server + gateway, `AUCTION_MAX_OPEN_LOTS=5`) đúng: A nhận LOT_CREATED, B nhận LOT_OPENED, B bid được, A bid lot của mình → OWN_LOT, lot sai → INVALID_REQUEST, lot thứ 6 → TOO_MANY_LOTS, snapshot có seller. Chưa kiểm tra DOM (extension Chrome không kết nối): cần người dùng mở 2 tab xác nhận dialog, lỗi field, khoá nút, "Your lot".
 
-- [ ] 10. E2E: tạo lot, broadcast và bid trên toàn hệ thống
+- [x] 10. E2E: tạo lot, broadcast và bid trên toàn hệ thống
   - Tests: TC-5.2
   - RED: viết `AuctionE2EIT#createdLotIsBroadcastAndOpenToOtherBidders` trong `auction-e2e/src/test/java/com/example/auction/e2e/AuctionE2EIT.java`. Vì task 1–8 đã phủ từng phần, test có thể pass ngay: khi đó ghi trong evidence rằng đây là test tích hợp xác nhận (không có RED), giống `AuctionE2EIT` của spec gốc. Nếu fail, lý do fail là lỗi tích hợp thật và được sửa ở GREEN.
   - GREEN: chỉ khi cần (ví dụ `ServerRuntime` chưa truyền `maxOpenLots`, lệch schema version).
   - _Requirements: 5.2, 1.1, 1.6, 2.1, 2.7, 3.1_
+  - Done: TC-5.2 pass ngay (không có RED, như dự kiến: task 1–8 đã phủ từng phần); làm `newClientReceivesSnapshot` fail vì đếm cứng 3 lot trên server dùng chung → sửa thành kiểm 3 lot cấu hình đứng đầu (ghi trong test-plan); full suite Java 576, FE 26 pass, 0 skipped
 
 - [ ] 11. Final verification
   - Tests: TC-5.1

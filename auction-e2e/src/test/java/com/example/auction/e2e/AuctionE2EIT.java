@@ -24,6 +24,7 @@ import org.testcontainers.utility.DockerImageName;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -134,10 +135,49 @@ class AuctionE2EIT
             await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
                 assertThat(newcomer.replies("SNAPSHOT")).singleElement().satisfies(json -> {
                     assertThat(json.get("requestId").asText()).isEqualTo("hello");
-                    assertThat(json.get("lots")).hasSize(3);
-                    assertThat(json.get("lots").get(0).get("name").asText()).isEqualTo("Đồng hồ cổ");
+                    // Other tests in this class may have created lots; the configured ones always come first.
+                    final List<String> names = new ArrayList<>();
+                    json.get("lots").forEach(lot -> names.add(lot.get("name").asText()));
+                    assertThat(names).startsWith("Đồng hồ cổ", "Tranh", "Đàn");
                 }));
         }
+    }
+
+    @Test
+    void createdLotIsBroadcastAndOpenToOtherBidders() throws Exception
+    {
+        tabA.send("{\"type\":\"CREATE_LOT\",\"requestId\":\"e2e-create\",\"name\":\"Bình gốm\"," +
+            "\"startingPrice\":2000,\"minIncrement\":200,\"durationSeconds\":600,\"sellerName\":\"An\"}");
+
+        await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+            assertThat(tabA.replies("LOT_CREATED")).anySatisfy(json ->
+                assertThat(json.get("requestId").asText()).isEqualTo("e2e-create")));
+        final int lotId = tabA.replies("LOT_CREATED").stream()
+            .filter(json -> json.get("requestId").asText().equals("e2e-create"))
+            .findFirst().orElseThrow().get("lotId").asInt();
+        assertThat(lotId).isGreaterThan(3);
+        await().atMost(Duration.ofSeconds(1)).untilAsserted(() ->
+            assertThat(tabB.events("LOT_OPENED")).anySatisfy(json -> {
+                assertThat(json.get("lotId").asInt()).isEqualTo(lotId);
+                assertThat(json.get("name").asText()).isEqualTo("Bình gốm");
+                assertThat(json.get("sellerId").asText()).isEqualTo("bid-A");
+                assertThat(json.get("sellerName").asText()).isEqualTo("An");
+                assertThat(json.get("minNextBid").asLong()).isEqualTo(2_000L);
+            }));
+
+        tabB.send(bid("e2e-new-lot-bid", lotId, 2_000L, "Bình"));
+        tabA.send(bid("e2e-own-lot-bid", lotId, 5_000L, "An"));
+
+        await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+            assertThat(tabB.replies("BID_ACCEPTED")).anySatisfy(json -> {
+                assertThat(json.get("requestId").asText()).isEqualTo("e2e-new-lot-bid");
+                assertThat(json.get("lotId").asInt()).isEqualTo(lotId);
+            }));
+        await().atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+            assertThat(tabA.replies("BID_REJECTED")).anySatisfy(json -> {
+                assertThat(json.get("requestId").asText()).isEqualTo("e2e-own-lot-bid");
+                assertThat(json.get("reason").asText()).isEqualTo("OWN_LOT");
+            }));
     }
 
     private static String bid(final String requestId, final int lotId, final long amount, final String name)
