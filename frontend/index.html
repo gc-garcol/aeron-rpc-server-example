@@ -2,9 +2,70 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đấu giá trực tuyến</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<header class="topbar">
+    <div class="brand">
+        <span class="logo">⚡</span>
+        <div>
+            <h1>Đấu giá trực tuyến</h1>
+            <p class="subtitle">Aeron + SBE + EMQX · realtime</p>
+        </div>
+    </div>
+    <div class="me">
+        <span id="connection" class="badge badge-offline">Đang kết nối…</span>
+        <span class="who">Bạn là <strong id="my-name"></strong></span>
+        <button id="change-name" class="link" type="button">Đổi tên</button>
+    </div>
+</header>
+
+<main class="layout">
+    <section>
+        <h2>Các phiên đang diễn ra</h2>
+        <div id="lots" class="lots" aria-live="polite">
+            <p class="empty">Đang tải danh sách…</p>
+        </div>
+    </section>
+    <aside>
+        <h2>Hoạt động</h2>
+        <ol id="feed" class="feed"></ol>
+    </aside>
+</main>
+
+<div id="toasts" class="toasts" aria-live="assertive"></div>
+
+<template id="lot-template">
+    <article class="lot">
+        <header>
+            <h3 class="lot-name"></h3>
+            <span class="status"></span>
+        </header>
+        <div class="price-row">
+            <div>
+                <div class="label">Giá hiện tại</div>
+                <div class="price"></div>
+            </div>
+            <div class="countdown-box">
+                <div class="label">Còn lại</div>
+                <div class="countdown"></div>
+            </div>
+        </div>
+        <div class="leader"></div>
+        <form class="bid-form">
+            <input class="bid-input" type="number" inputmode="numeric" min="1" step="1" required>
+            <button class="bid-button" type="submit">Đặt giá</button>
+        </form>
+        <div class="quick">
+            <button type="button" class="quick-btn" data-steps="1">+1 bước</button>
+            <button type="button" class="quick-btn" data-steps="5">+5 bước</button>
+            <span class="hint"></span>
+        </div>
+    </article>
+</template>
+
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

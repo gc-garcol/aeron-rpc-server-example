@@ -159,13 +159,14 @@ Definition of done for every task:
   - _Requirements: 6.1–6.6_
   - Done: TC-6.1–6.11 (+ formatVnd): 11/12 failed (empty module); TC-6.11 passed against the skeleton (returned state unchanged) → 12/12 pass; mvn verify green (405) + node 12 pass
 
-- [ ] 15. Complete UI and end-to-end flow
+- [x] 15. Complete UI and end-to-end flow
   - Tests: TC-7.1, TC-7.2, TC-7.3
   - RED: `auction-e2e/src/test/java/.../AuctionE2EIT.java` (EMQX Testcontainers + both runtimes, 2 Paho clients acting as FEs). Expected failure: whatever the earlier tasks have not wired yet (for example `GatewayRuntime` not connecting `PahoMqttPort` to the bridge/queue). If everything already passes, record "behavior already exists" and check the test by temporarily cutting the publish to `auction/events`.
   - GREEN:
     - Fix the wiring.
     - Complete `frontend/index.html`, `css/style.css`, `js/app.js`: MQTT.js over CDN; connect/subscribe/snapshot on every `connect`; render lots, countdown, bid form, feed, toast, "Mất kết nối" (disconnected) badge.
   - _Requirements: 7.2, 6.1–6.5, 6.7, 6.8, 5.3, 5.5_
+  - Done: TC-7.1–7.3 passed immediately (everything was already wired = behavior already exists); test confirmed by mutation: removing the auction/events broadcast → TC-7.1 fails (ConditionTimeout). Full UI done (index.html, style.css, app.js with MQTT.js 5.17.0 over CDN). Full suite 408 JVM tests + 12 node tests green
 
 - [ ] 16. Final verification
   - From a clean state: `./mvnw clean verify && node --test 'frontend/test/**/*.test.mjs'` all pass, 0 skipped (TC-1.1).
