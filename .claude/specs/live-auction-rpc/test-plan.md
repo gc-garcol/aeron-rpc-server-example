@@ -125,6 +125,7 @@ Mặc định trong các test: lot 1 có giá khởi điểm 1_000_000, bước 
 | TC-5.17 | 5.6 | unit | Given `type":"DELETE_ALL"`, then `ValidationException` | `FeCommandParserTest#rejectsUnknownType` |
 | TC-5.18 | 5.6 | unit | Given bidderId từ topic là `"a/b"` hoặc `""` hoặc 65 ký tự, then `ValidationException` | `FeCommandParserTest#rejectsInvalidBidderId` |
 | TC-5.19 | 5.6 | unit | Given payload hỏng có `requestId:"r9"`, when bridge nhận, then reply `ERROR INVALID_REQUEST` kèm `requestId:"r9"`, sink không nhận gì | `GatewayBridgeTest#invalidCommandRepliesInvalidRequestWithoutContactingServer` |
+| TC-5.27 | 5.6 | unit | Given bidderId trong topic không hợp lệ (65 ký tự), when bridge nhận lệnh, then không gửi tới server và không publish reply (không có topic reply hợp lệ để trả lời) | `GatewayBridgeTest#dropsCommandWithInvalidBidderIdWithoutReplying` |
 | TC-5.20 | 5.7 | unit | Given register ở t=0 với timeout 2000, when `expire(1999)`, then rỗng; `expire(2000)`, then trả request đó | `PendingRequestsTest#expiresExactlyAtDeadline` |
 | TC-5.21 | 5.7 | unit | Given register 2 request, when `complete(corr1)`, then trả request 1; `complete(corr1)` lần 2 trả rỗng | `PendingRequestsTest#completeRemovesRequest` |
 | TC-5.22 | 5.7 | unit | Given bid gửi ở t=0, when clock 2000 và `onTimer`, then reply `ERROR TIMEOUT` kèm requestId | `GatewayBridgeTest#repliesTimeoutWhenServerDoesNotAnswer` |
@@ -211,7 +212,7 @@ Không dùng thêm thư viện property-based. Dùng `@ParameterizedTest` với 
 | 5.3 | TC-5.6, TC-5.7, TC-5.26, TC-7.2, TC-P5 |
 | 5.4 | TC-5.8, TC-5.9, TC-5.10 |
 | 5.5 | TC-5.4, TC-5.11, TC-7.3 |
-| 5.6 | TC-5.12 – TC-5.19 |
+| 5.6 | TC-5.12 – TC-5.19, TC-5.27 |
 | 5.7 | TC-5.20, TC-5.21, TC-5.22, TC-P5 |
 | 5.8 | TC-5.23, TC-5.24, TC-P5 |
 | 5.9 | TC-5.25 |

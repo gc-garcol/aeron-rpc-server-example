@@ -112,12 +112,13 @@ Definition of done for every task:
   - _Requirements: 2.1, 2.4, 5.3, 5.4_
   - Done: TC-2.9, 5.26, 5.10 (+ LOT_CLOSED with a winner) failed (listener never called / JSON '{}') → pass; full suite 325 tests green
 
-- [ ] 10. `GatewayBridge`: route FE ↔ Server
-  - Tests: TC-3.9, TC-3.11, TC-3.12, TC-5.5, TC-5.6, TC-5.7, TC-5.8, TC-5.9, TC-5.11, TC-5.19, TC-5.22, TC-5.23, TC-5.24, TC-P5
+- [x] 10. `GatewayBridge`: route FE ↔ Server
+  - Tests: TC-3.9, TC-3.11, TC-3.12, TC-5.5, TC-5.6, TC-5.7, TC-5.8, TC-5.9, TC-5.11, TC-5.19, TC-5.22, TC-5.23, TC-5.24, TC-5.27, TC-P5
   - RED: `auction-gateway/src/test/java/.../core/GatewayBridgeTest.java` and `GatewayBridgePropertyTest.java`, with `FakeMqttPort`, `CapturingSink`, `CachedEpochClock`. Expected failure: the bridge skeleton publishes nothing.
   - GREEN: `GatewayBridge`, `RequestEncoder`, `InboundCommand`, `MqttPort`.
   - REFACTOR: one method handles "complete pending → publish reply" for the 3 response types.
   - _Requirements: 3.4, 3.5, 3.7, 5.2–5.8_
+  - Done: 13 unit + 50 property (TC-P5) failed (skeleton publishes nothing); TC-5.24 passed against the skeleton since it only asserts silence → all pass. Found a gap: an invalid bidderId would get a reply on an invalid topic → added TC-5.27 (RED: published an ERROR) → fixed by dropping with a log. Full suite 389 tests green
 
 - [ ] 11. Gateway agent and Aeron RPC over real UDP
   - Tests: TC-1.8, TC-1.9, TC-3.1, TC-3.3, TC-3.5, TC-3.10, TC-3.13

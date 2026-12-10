@@ -19,12 +19,17 @@ public final class FeCommandParser
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    public static boolean isValidBidderId(final String bidderId)
+    {
+        return bidderId != null && BIDDER_ID.matcher(bidderId).matches();
+    }
+
     public FeCommand parse(final String bidderId, final byte[] payload)
     {
         final JsonNode root = readTree(payload);
         final String requestId = readableRequestId(root);
 
-        if (bidderId == null || !BIDDER_ID.matcher(bidderId).matches())
+        if (!isValidBidderId(bidderId))
         {
             throw new ValidationException(requestId, "bidderId in topic must match " + BIDDER_ID.pattern());
         }
