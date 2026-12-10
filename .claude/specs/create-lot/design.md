@@ -173,7 +173,7 @@ Kích thước: với 50 lot đang mở cộng lot đã đóng, snapshot vẫn v
 
 | Env | Property | Mặc định | Ý nghĩa |
 |---|---|---|---|
-| `AUCTION_MAX_OPEN_LOTS` | `auction.maxOpenLots` | `50` | Số lot OPEN tối đa cùng lúc khi tạo lot mới (req 2.5, 5.3) |
+| `AUCTION_MAX_OPEN_LOTS` | `auction.max.open.lots` | `50` | Số lot OPEN tối đa cùng lúc khi tạo lot mới (req 2.5, 5.3) |
 
 ## Error Handling
 

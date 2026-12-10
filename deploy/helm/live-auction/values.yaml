@@ -16,6 +16,8 @@ server:
   port: 2000
   # Bids in the last N ms extend the lot to now + N.
   antiSnipingMs: 10000
+  # Most lots open at once when a user lists a new lot (CREATE_LOT).
+  maxOpenLots: 50
   # Empty = the built-in sample lots. Format: id|name|startingPrice|minIncrement|durationSeconds;...
   lots: ""
   resources:

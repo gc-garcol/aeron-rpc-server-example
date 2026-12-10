@@ -70,7 +70,7 @@ Mục "Tạo lot từ FE" trong phần Ngoài phạm vi của spec `live-auction
 #### Acceptance Criteria
 1. WHEN chạy `./mvnw verify && node --test 'frontend/test/**/*.test.mjs'` THEN mọi test hiện có SHALL vẫn pass.
 2. WHEN Server, Gateway và EMQX chạy cùng nhau (test `auction-e2e`) và một client MQTT gửi `CREATE_LOT` THEN client đó SHALL nhận `LOT_CREATED`, một client khác SHALL nhận `LOT_OPENED` trên `auction/events`, và một `PLACE_BID` vào lot mới từ client khác SHALL được chấp nhận.
-3. THE số lượng giới hạn lot đang mở SHALL đọc từ `AUCTION_MAX_OPEN_LOTS` / `auction.maxOpenLots`, theo cùng quy ước cấu hình hiện có.
+3. THE số lượng giới hạn lot đang mở SHALL đọc từ `AUCTION_MAX_OPEN_LOTS` / `auction.max.open.lots`, theo cùng quy ước cấu hình hiện có.
 
 ## Ngoài phạm vi
 - Sửa, huỷ hoặc đóng sớm lot đã đăng; lên lịch lot bắt đầu trong tương lai.

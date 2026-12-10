@@ -48,7 +48,7 @@
 
 | ID | Req | Level | Given / When / Then | Test (file#method) |
 |---|---|---|---|---|
-| TC-5.3 | 5.3 | unit | Không cấu hình → `maxOpenLots` = 50; env `AUCTION_MAX_OPEN_LOTS=7` → 7; property `auction.maxOpenLots=9` thắng env | `ServerConfigTest#readsMaxOpenLotsWithDefaultEnvAndPropertyOverride` |
+| TC-5.3 | 5.3 | unit | Không cấu hình → `maxOpenLots` = 50; env `AUCTION_MAX_OPEN_LOTS=7` → 7; property `auction.max.open.lots=9` thắng env | `ServerConfigTest#readsMaxOpenLotsWithDefaultEnvAndPropertyOverride` |
 | TC-5.4 | 5.3 | unit | `AUCTION_MAX_OPEN_LOTS` = 0 hoặc -1 → `IllegalArgumentException` nêu tên key | `ServerConfigTest#rejectsNonPositiveMaxOpenLots` |
 
 ### auction-gateway
@@ -136,6 +136,10 @@
 | 5.1 | TC-5.1 |
 | 5.2 | TC-5.2 |
 | 5.3 | TC-5.3, TC-5.4 |
+
+## Corrections during execution
+
+- TC-5.3 (task 4): tên property là `auction.max.open.lots`, không phải `auction.maxOpenLots`. `Settings.propertyName` suy ra tên property từ tên env (`AUCTION_MAX_OPEN_LOTS` → `auction.max.open.lots`), và req 5.3 yêu cầu theo quy ước hiện có.
 
 ## Not automated
 

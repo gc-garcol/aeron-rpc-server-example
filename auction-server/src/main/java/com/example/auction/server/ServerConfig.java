@@ -12,8 +12,11 @@ import java.util.Properties;
 /**
  * Server settings from environment variables, overridable by system properties.
  */
-public record ServerConfig(String serverUri, int streamId, List<LotSpec> lots, long antiSnipingMs, String aeronDir)
+public record ServerConfig(
+    String serverUri, int streamId, List<LotSpec> lots, long antiSnipingMs, String aeronDir, int maxOpenLots)
 {
+    public static final int DEFAULT_MAX_OPEN_LOTS = 50;
+
     public static final String DEFAULT_LOTS =
         "1|1920 Swiss pocket watch|1000000|50000|300;" +
         "2|Hanoi Old Quarter oil painting|500000|20000|420;" +
@@ -27,7 +30,29 @@ public record ServerConfig(String serverUri, int streamId, List<LotSpec> lots, l
             settings.integer("AUCTION_STREAM_ID", 1001),
             LotSpecParser.parse(settings.string("AUCTION_LOTS", DEFAULT_LOTS)),
             settings.number("AUCTION_ANTI_SNIPING_MS", 10_000L),
-            settings.string("AUCTION_AERON_DIR", CommonContext.getAeronDirectoryName() + "-server"));
+            settings.string("AUCTION_AERON_DIR", CommonContext.getAeronDirectoryName() + "-server"),
+            positive(settings, "AUCTION_MAX_OPEN_LOTS", DEFAULT_MAX_OPEN_LOTS));
+    }
+
+    private static int positive(final Settings settings, final String envName, final int defaultValue)
+    {
+        final int value = settings.integer(envName, defaultValue);
+        if (value <= 0)
+        {
+            throw new IllegalArgumentException(
+                envName + " (-D" + Settings.propertyName(envName) + ") must be > 0 but was " + value);
+        }
+        return value;
+    }
+
+    /**
+     * Config with the default open-lot limit.
+     */
+    public ServerConfig(
+        final String serverUri, final int streamId, final List<LotSpec> lots, final long antiSnipingMs,
+        final String aeronDir)
+    {
+        this(serverUri, streamId, lots, antiSnipingMs, aeronDir, DEFAULT_MAX_OPEN_LOTS);
     }
 
     public static ServerConfig fromSystem()

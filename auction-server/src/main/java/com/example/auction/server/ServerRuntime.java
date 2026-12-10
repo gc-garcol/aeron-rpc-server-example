@@ -48,7 +48,8 @@ public final class ServerRuntime implements AutoCloseable
             .threadingMode(ThreadingMode.SHARED));
         final Aeron aeron = Aeron.connect(new Aeron.Context().aeronDirectoryName(mediaDriver.aeronDirectoryName()));
 
-        final AuctionBook book = new AuctionBook(config.lots(), clock.time(), config.antiSnipingMs());
+        final AuctionBook book = new AuctionBook(
+            config.lots(), clock.time(), config.antiSnipingMs(), config.maxOpenLots());
         final ServerAgent agent = new ServerAgent(aeron, config.serverUri(), config.streamId(), book, clock);
         final AgentRunner runner = new AgentRunner(
             new SleepingMillisIdleStrategy(1), ex -> LOG.error("server agent error", ex), null, agent);

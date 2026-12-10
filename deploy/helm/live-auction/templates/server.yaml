@@ -37,6 +37,8 @@ spec:
               value: {{ .Values.aeron.streamId | quote }}
             - name: AUCTION_ANTI_SNIPING_MS
               value: {{ .Values.server.antiSnipingMs | quote }}
+            - name: AUCTION_MAX_OPEN_LOTS
+              value: {{ .Values.server.maxOpenLots | quote }}
             {{- with .Values.server.lots }}
             - name: AUCTION_LOTS
               value: {{ . | quote }}

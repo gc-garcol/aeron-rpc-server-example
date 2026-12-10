@@ -49,11 +49,12 @@ Mỗi task một commit ngắn, không có dòng co-author (CLAUDE.md).
   - _Requirements: 2.6, 2.7_
   - Done: TC-2.10, TC-P4 fail (seller được nhận bid / dẫn đầu lot của mình) → pass; TC-2.9, 2.11, 2.12, TC-P5 pass ngay nhờ `Lot` dùng chung (giữ hành vi); full suite Java 536, FE 17 pass, 0 skipped
 
-- [ ] 4. Server: cấu hình `maxOpenLots`
+- [x] 4. Server: cấu hình `maxOpenLots`
   - Tests: TC-5.3, TC-5.4
   - RED: `ServerConfigTest`. Lỗi mong đợi: `ServerConfig#maxOpenLots` chưa có (compile).
   - GREEN: `ServerConfig` đọc `AUCTION_MAX_OPEN_LOTS` (mặc định 50, > 0); `ServerRuntime` truyền vào `AuctionBook`.
   - _Requirements: 5.3_
+  - Done: TC-5.3, TC-5.4 fail trên assertion (field cố định 50, không kiểm tra) → pass; property là `auction.max.open.lots` theo `Settings` (đã sửa spec); Helm thêm `server.maxOpenLots`; full suite Java 539, FE 17 pass, 0 skipped
 
 - [ ] 5. Server: xử lý `CreateLotRequest` trên transport
   - Tests: TC-2.14, TC-2.15, TC-2.16, TC-2.17, TC-2.18
