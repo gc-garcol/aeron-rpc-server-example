@@ -6,7 +6,8 @@
 #   EXPOSE=1      make the gateway and EMQX Services LoadBalancer, so Docker Desktop publishes
 #                 8080 / 8083 / 18083 on every host interface (LAN, Tailscale) and no port-forward is needed
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
-require docker kubectl helm
+require kubectl helm
+require_image_builder
 
 TAG="${IMAGE_TAG:-0.1.0-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)-$(date +%Y%m%d%H%M%S)}"
 log "context $KUBE_CONTEXT, namespace $NAMESPACE, image tag $TAG"
@@ -19,12 +20,13 @@ fi
 for module in auction-server auction-gateway; do
   [[ -f "$ROOT/$module/target/$module.jar" ]] || die "$module/target/$module.jar missing: run without SKIP_BUILD"
   log "building image $module:$TAG"
-  docker build -q -t "$module:$TAG" "$ROOT/$module" >/dev/null
-  load_image "$module:$TAG"
+  build_image "$module:$TAG" "$ROOT/$module"
 done
 
 # Third-party images already pulled locally are copied in too, so the nodes need not download them.
+# Rancher Desktop pulls into the image store the node uses, so there is nothing to copy.
 for image in ${PRELOAD_IMAGES:-emqx/emqx:5.10.6 eclipse-mosquitto:2.0.20}; do
+  is_rancher_desktop && break
   if docker image inspect "$image" >/dev/null 2>&1; then
     log "preloading $image"
     load_image "$image"

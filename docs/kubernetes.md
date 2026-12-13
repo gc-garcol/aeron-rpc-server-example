@@ -1,4 +1,4 @@
-# Running on Kubernetes (Docker Desktop / kind)
+# Running on Kubernetes (Docker Desktop / kind / Rancher Desktop)
 
 The Helm chart in `deploy/helm/live-auction` installs the whole system into one namespace:
 
@@ -16,6 +16,7 @@ Browser --port-forward 8080--> live-auction-gateway <--UDP 2001 (pod IP)--------
 ## Requirements
 
 - Docker Desktop with Kubernetes enabled (Settings → Kubernetes). Both the **kind** provisioner (nodes `desktop-control-plane`, `desktop-worker`) and the **kubeadm** provisioner (node `docker-desktop`) work. A cluster made with the `kind` CLI works too (context `kind-<name>`).
+- Or Rancher Desktop with Kubernetes enabled and the **containerd** engine (context `rancher-desktop`). Images are built with its `nerdctl`, so Docker is not needed.
 - `kubectl`, `helm` 3.8+ (tested with 4.0), JDK 25 (to build the jars).
 - Internet access the first time, for the EMQX chart and images that are not already pulled.
 
@@ -53,6 +54,7 @@ Docker Desktop (both provisioners) publishes LoadBalancer Services on every host
    - Docker Desktop, kind provisioner: `docker save | docker exec -i <node> ctr -n k8s.io images import -` on every node (the node containers are hidden from `docker ps` but accept `docker exec`).
    - `kind` CLI cluster: `kind load docker-image`.
    - Docker Desktop, kubeadm provisioner: nothing to do.
+   - Rancher Desktop: nothing to do. Step 2 uses `nerdctl --namespace k8s.io build`, which writes straight into the image store the node uses.
 
    `emqx/emqx:5.10.6` and `eclipse-mosquitto:2.0.20` are copied the same way when they are already pulled locally (`PRELOAD_IMAGES` overrides the list); otherwise the nodes pull them.
 4. `helm dependency build`, then `helm upgrade --install live-auction ... --namespace live-auction --create-namespace --wait`. Any extra arguments are passed to Helm, e.g. `./scripts/k8s/up.sh --set server.antiSnipingMs=5000`.
@@ -109,4 +111,5 @@ helm test live-auction -n live-auction --logs
 | `forward.sh` says a port is in use | Something local already listens on 8080/8083/18083 (`docker compose` EMQX, a local gateway): stop it or set `LOCAL_*_PORT`. |
 | FE shows "Disconnected" | The 8083 forward is not running, or the page was opened with a different port without `?broker=`. |
 | `http://<Tailscale/LAN IP>:8080` does not answer | `forward.sh` binds only to localhost: use `EXPOSE=1 ./scripts/k8s/up.sh`. |
+| First `helm test` attempt says `no reply within 30s` | On a first install the gateway starts before EMQX has been pulled, and its first MQTT connect can take 60 s to fail before it retries. `up.sh` runs the test up to 3 times. |
 | `helm test` gets `SERVER_UNAVAILABLE` | The gateway has not finished the Aeron handshake: check that the server pod is running, and the gateway log. |
