@@ -55,7 +55,7 @@ java -jar auction-server/target/auction-server.jar
 java -jar auction-gateway/target/auction-gateway.jar   # then open http://localhost:8080
 ```
 
-Kubernetes (Docker Desktop, kind provisioner; chart `deploy/helm/live-auction`, guide `docs/kubernetes.md`):
+Kubernetes (Docker Desktop, kind provisioner, or Rancher Desktop with containerd, picked by kube context; chart `deploy/helm/live-auction`, guide `docs/kubernetes.md`):
 ```bash
 ./scripts/k8s/up.sh       # mvn package, docker build, load images into nodes, helm upgrade --install, helm test
 ./scripts/k8s/forward.sh  # port-forward 8080 / 8083 / 18083

@@ -21,6 +21,33 @@ require() {
   done
 }
 
+# Rancher Desktop (containerd engine): nerdctl builds straight into the namespace the kubelet reads.
+is_rancher_desktop() { [[ "$KUBE_CONTEXT" == rancher-desktop ]]; }
+
+# Checks that the tool which builds images for this cluster is usable.
+require_image_builder() {
+  if is_rancher_desktop; then
+    local runtime
+    runtime="$(kc get nodes -o jsonpath='{.items[0].status.nodeInfo.containerRuntimeVersion}')"
+    [[ "$runtime" == containerd://* ]] \
+      || die "Rancher Desktop runs $runtime: select the containerd engine (Preferences > Container Engine)"
+    require nerdctl
+  else
+    require docker
+  fi
+}
+
+# Builds an image and makes it available to the cluster nodes.
+build_image() {
+  local image="$1" dir="$2"
+  if is_rancher_desktop; then
+    nerdctl --namespace k8s.io build -q -t "$image" "$dir" >/dev/null
+  else
+    docker build -q -t "$image" "$dir" >/dev/null
+    load_image "$image"
+  fi
+}
+
 # Makes a local docker image available to the cluster nodes.
 #  - kind CLI cluster (context kind-<name>): kind load docker-image
 #  - Docker Desktop Kubernetes, kind provisioner (nodes are hidden containers): ctr import on each node
